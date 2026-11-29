@@ -1,0 +1,17 @@
+# Local files: AI assistant settings, private notes, secrets
+.DS_Store
+.claude/
+CLAUDE.local.md
+.env
+.env.*
+# Local path of the shared heavy-job lock (scripts/heavy.sh)
+.heavy-lock
+
+# Build output (the scripts build in ~/Library/Caches/kafel-dev/)
+build/
+dist/
+DerivedData/
+.build/
+.swiftpm/
+*.xcuserstate
+xcuserdata/
