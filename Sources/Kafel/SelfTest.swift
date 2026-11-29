@@ -28,7 +28,7 @@ enum SelfTest {
     // MARK: - render
 
     private static func render() -> Int32 {
-        guard let out = ProcessInfo.processInfo.environment["KAFEL_OUT"] else {
+        guard let out = ProcessInfo.processInfo.environment["KAFEL_OUT"].map({ ($0 as NSString).expandingTildeInPath }) else {
             print("selftest: FAIL render needs KAFEL_OUT (a folder)")
             return 1
         }
