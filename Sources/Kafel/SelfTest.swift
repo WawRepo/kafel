@@ -1,0 +1,199 @@
+import AppKit
+import ApplicationServices
+import KafelCore
+
+/// Checks that run the real app code without the owner. Start with `KAFEL_SELFTEST=<mode>`:
+///
+/// - `render`: draws the overlay for a few screen sizes into PNG files in `KAFEL_OUT`.
+/// - `screens`: prints the attached screens and the 4 quarters of each.
+/// - `snap`: opens a test window in a second process and snaps it to every quarter of every screen
+///   through the Accessibility API, then reads the frame back. Needs the Accessibility permission
+///   (exit code 2 without it). It moves only its own test window, never the mouse.
+/// - `testwindow`: the test window for `snap` (used by `snap` itself).
+///
+/// Prints `selftest: PASS/FAIL` lines. Exit code 1 on a failure.
+enum SelfTest {
+    static func run(_ mode: String) -> Int32 {
+        switch mode {
+        case "render": return render()
+        case "screens": return screens()
+        case "snap": return snap()
+        case "testwindow": return testWindow()
+        default:
+            print("selftest: FAIL unknown mode \(mode) (render, screens, snap)")
+            return 1
+        }
+    }
+
+    // MARK: - render
+
+    private static func render() -> Int32 {
+        guard let out = ProcessInfo.processInfo.environment["KAFEL_OUT"] else {
+            print("selftest: FAIL render needs KAFEL_OUT (a folder)")
+            return 1
+        }
+        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+        let cases: [(String, Screen, CGPoint)] = [
+            ("4k-1x", Screen(id: "a", frame: CGRect(x: 0, y: 0, width: 3840, height: 2160),
+                             visibleFrame: CGRect(x: 0, y: 0, width: 3840, height: 2135), scale: 1), CGPoint(x: 500, y: 2000)),
+            ("4k-2x", Screen(id: "b", frame: CGRect(x: 0, y: 0, width: 1920, height: 1080),
+                             visibleFrame: CGRect(x: 0, y: 0, width: 1920, height: 1055), scale: 2), CGPoint(x: 1500, y: 100)),
+            ("laptop", Screen(id: "c", frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                              visibleFrame: CGRect(x: 0, y: 70, width: 1512, height: 875), scale: 2), CGPoint(x: 1400, y: 900)),
+        ]
+        var failures = 0
+        for (name, screen, pointer) in cases {
+            guard let target = SnapPlanner.target(pointer: pointer, screens: [screen], isOn: { _ in true }) else {
+                print("selftest: FAIL render \(name): no target")
+                failures += 1
+                continue
+            }
+            let path = (out as NSString).appendingPathComponent("overlay-\(name).png")
+            if writeOverlay(target, to: path) {
+                print("selftest: PASS render \(name) \(target.quarter.name) \(path)")
+            } else {
+                print("selftest: FAIL render \(name)")
+                failures += 1
+            }
+        }
+        return failures == 0 ? 0 : 1
+    }
+
+    private static func writeOverlay(_ target: SnapTarget, to path: String) -> Bool {
+        let size = target.area.size
+        let shrink = min(1, 1600 / size.width)
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * shrink),
+                                         pixelsHigh: Int(size.height * shrink), bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                         bytesPerRow: 0, bitsPerPixel: 0),
+              let context = NSGraphicsContext(bitmapImageRep: rep) else { return false }
+        let view = OverlayView(frame: CGRect(origin: .zero, size: size))
+        view.model = OverlayView.Model(target: target)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        context.cgContext.scaleBy(x: shrink, y: shrink)
+        // A desktop and a window being dragged, so the picture looks like the real thing.
+        NSGradient(starting: .systemIndigo, ending: .systemTeal)?.draw(in: view.bounds, angle: 90)
+        NSColor.white.setFill()
+        NSBezierPath(roundedRect: CGRect(x: size.width * 0.12, y: size.height * 0.45, width: size.width * 0.3,
+                                         height: size.height * 0.35), xRadius: 10, yRadius: 10).fill()
+        view.draw(view.bounds)
+        NSGraphicsContext.restoreGraphicsState()
+        guard let png = rep.representation(using: .png, properties: [:]) else { return false }
+        return FileManager.default.createFile(atPath: path, contents: png)
+    }
+
+    // MARK: - screens
+
+    private static func screens() -> Int32 {
+        let screens = ScreenReader.screens()
+        for (index, screen) in NSScreen.screens.enumerated() {
+            let info = screens[index]
+            print("screen \(index): \(ScreenReader.label(of: screen)), scale \(info.scale), frame \(info.frame), usable \(info.visibleFrame)")
+            let grid = QuarterGrid(area: info.visibleFrame)
+            for quarter in Quarter.allCases {
+                let frame = grid.frame(of: quarter)
+                guard let target = SnapPlanner.target(pointer: CGPoint(x: frame.midX, y: frame.midY), screens: screens, isOn: { _ in true }) else { continue }
+                print("  \(quarter.name): window frame \(target.axFrame), \(Int(target.pixelSize.width)) × \(Int(target.pixelSize.height)) px")
+            }
+        }
+        print("selftest: PASS screens \(screens.count)")
+        return 0
+    }
+
+    // MARK: - snap
+
+    private static func snap() -> Int32 {
+        guard AXIsProcessTrusted() else {
+            print("selftest: SKIP snap: this process may not use Accessibility")
+            return 2
+        }
+        WindowAX.setTimeout()
+        guard let executable = Bundle.main.executableURL else { return 1 }
+        let helper = Process()
+        helper.executableURL = executable
+        var environment = ProcessInfo.processInfo.environment
+        environment["KAFEL_SELFTEST"] = "testwindow"
+        helper.environment = environment
+        do {
+            try helper.run()
+        } catch {
+            print("selftest: FAIL snap: cannot start the test window: \(error)")
+            return 1
+        }
+        defer { helper.terminate() }
+
+        var found: AXUIElement?
+        for _ in 0..<50 {
+            if let first = WindowAX.windows(ofProcess: helper.processIdentifier).first {
+                found = first
+                break
+            }
+            wait(0.1)
+        }
+        guard let window = found else {
+            print("selftest: FAIL snap: the test window did not appear")
+            return 1
+        }
+        var failures = 0
+        func check(_ ok: Bool, _ text: String) {
+            print("selftest: \(ok ? "PASS" : "FAIL") \(text)")
+            if !ok { failures += 1 }
+        }
+
+        // A window moved through Accessibility reads back moved, and the tracker calls it a drag.
+        if let start = WindowAX.frame(window) {
+            var tracker = DragTracker()
+            tracker.mouseDown(pointer: .zero, windowFrame: start)
+            WindowAX.setFrame(window, start.offsetBy(dx: 40, dy: 30))
+            wait(0.2)
+            check(tracker.mouseDragged(pointer: CGPoint(x: 40, y: 30), windowFrame: WindowAX.frame(window)), "drag seen")
+        } else {
+            check(false, "read the test window's frame")
+        }
+
+        let screens = ScreenReader.screens()
+        let names = NSScreen.screens.map(\.localizedName)
+        for (index, screen) in screens.enumerated() {
+            let grid = QuarterGrid(area: screen.visibleFrame)
+            for quarter in Quarter.allCases {
+                let frame = grid.frame(of: quarter)
+                let center = CGPoint(x: frame.midX, y: frame.midY)
+                let label = "\(names[index]) \(quarter.name)"
+                guard let target = SnapPlanner.target(pointer: center, screens: screens, isOn: { _ in true }),
+                      target.screenIndex == index, target.quarter == quarter else {
+                    check(false, "plan \(label)")
+                    continue
+                }
+                WindowAX.snap(window, to: target.axFrame)
+                wait(0.8)
+                let got = WindowAX.frame(window)
+                check(got.map { WindowAX.isClose($0, target.axFrame, tolerance: 1) } ?? false,
+                      "snap \(label): wanted \(target.axFrame), got \(got.map { "\($0)" } ?? "nothing")")
+                // The window under the quarter's middle is the test window (it floats above others).
+                let hit = WindowAX.window(at: center)
+                check(hit.map { WindowAX.pid(of: $0) == helper.processIdentifier } ?? false, "find window at \(label)")
+            }
+        }
+        return failures == 0 ? 0 : 1
+    }
+
+    private static func testWindow() -> Int32 {
+        NSApp.setActivationPolicy(.accessory)
+        let window = NSWindow(contentRect: CGRect(x: 200, y: 200, width: 420, height: 300),
+                              styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
+        window.title = "Kafel self-test"
+        window.minSize = CGSize(width: 100, height: 80)
+        window.isReleasedWhenClosed = false
+        window.level = .floating
+        window.orderFrontRegardless()
+        // Never outlive the test.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 90) { exit(0) }
+        NSApp.run()
+        return 0
+    }
+
+    private static func wait(_ seconds: TimeInterval) {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: seconds))
+    }
+}
