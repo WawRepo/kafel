@@ -16,6 +16,8 @@ app="$dist/Kafel.app"
 rm -rf "$app"   # only ever our own build output
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$scratch/$config/Kafel" "$app/Contents/MacOS/Kafel"
+# The icon comes from scripts/make-icon.swift (run it again after changing the logo).
+cp "$root/assets/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 
 version="${KAFEL_VERSION:-0.1.0}"
 build_number=$(git -C "$root" rev-list --count HEAD 2>/dev/null || echo 1)
@@ -28,6 +30,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleName</key><string>Kafel</string>
   <key>CFBundleDisplayName</key><string>Kafel</string>
   <key>CFBundleExecutable</key><string>Kafel</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$build_number</string>
