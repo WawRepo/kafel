@@ -236,7 +236,7 @@ enum SelfTest {
             // A point on the title bar, unless a window in front covers it.
             let point = CGPoint(x: info.bounds.midX, y: info.bounds.minY + 12)
             let label = "\(info.owner) \(Int(info.bounds.width))×\(Int(info.bounds.height))"
-            if all[..<index].contains(where: { $0.bounds.contains(point) }) {
+            if all[..<index].contains(where: { WindowServer.appLayers.contains($0.layer) && $0.bounds.contains(point) }) {
                 print("probe: \(label): title bar covered")
                 continue
             }
@@ -254,6 +254,8 @@ enum SelfTest {
                 found = "none: \(reason)"
             }
             started = Date()
+            let front = WindowServer.frontWindow(at: point)
+            if front?.id != info.id { found += "; window server front: \(front?.owner ?? "none")" }
             let fallback = WindowAX.window(ofProcess: info.pid, frame: info.bounds)
             let fallbackMs = ms(since: started)
             var axTimes: [Double] = []

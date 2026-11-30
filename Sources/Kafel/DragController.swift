@@ -122,7 +122,7 @@ final class DragController {
             }
         }
         // One line per drag (not per click), so a missed drag can be explained afterwards:
-        // log show --last 1h --predicate 'subsystem == "io.github.wawrepo.kafel"'
+        // /usr/bin/log show --last 1h --predicate 'subsystem == "io.github.wawrepo.kafel"'
         if note.distance >= 20 {
             let movedAt = note.movedAt.map(String.init) ?? "never"
             Self.log.notice("""

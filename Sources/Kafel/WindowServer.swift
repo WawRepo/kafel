@@ -30,9 +30,14 @@ enum WindowServer {
         return list.lazy.compactMap(window(from:)).first { $0.id == id }?.bounds
     }
 
-    /// The front window under a point (Accessibility coordinates), at any layer.
+    /// App windows sit below this layer. The Dock (20) and Notification Center (21) keep see-through
+    /// windows over the whole screen, and the menu bar is higher still.
+    static let appLayers = 0..<Int(CGWindowLevelForKey(.dockWindow))
+
+    /// The front app window under a point (Accessibility coordinates): a normal or floating window,
+    /// never the Dock, Notification Center or the menu bar.
     static func frontWindow(at point: CGPoint) -> Window? {
-        windows().first { $0.bounds.contains(point) }
+        windows().first { appLayers.contains($0.layer) && $0.bounds.contains(point) }
     }
 
     /// The window server's window for an app window found through Accessibility: the front window of
