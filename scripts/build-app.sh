@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Builds Kafel.app into ~/Library/Caches/kafel-dev/dist/ (release; pass --debug for a debug build).
 # Start it with: open ~/Library/Caches/kafel-dev/dist/Kafel.app
-# KAFEL_VERSION sets the version (default 1.0.0). KAFEL_RELEASE=1 leaves the self-tests out. KAFEL_SIGN_IDENTITY picks the signing certificate;
+# KAFEL_VERSION sets the version (default 1.0.1). KAFEL_RELEASE=1 leaves the self-tests out. KAFEL_SIGN_IDENTITY picks the signing certificate;
 # "-" signs ad hoc. KAFEL_DIST changes the output folder.
 set -eu
 root="${0:A:h:h}"
@@ -23,7 +23,7 @@ cp "$scratch/$config/Kafel" "$app/Contents/MacOS/Kafel"
 # The icon comes from scripts/make-icon.swift (run it again after changing the logo).
 cp "$root/assets/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 
-version="${KAFEL_VERSION:-1.0.0}"
+version="${KAFEL_VERSION:-1.0.1}"
 build_number=$(git -C "$root" rev-list --count HEAD 2>/dev/null || echo 1)
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
