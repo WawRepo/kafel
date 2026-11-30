@@ -1,0 +1,54 @@
+name: Release
+
+# Push a version tag (git tag v1.0.0 && git push origin v1.0.0) to build the disk image and
+# publish it as a GitHub Release, with an attestation: a signed record of the repo, commit and
+# workflow that built the file. GitHub makes attestations free only on public repos.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+  artifact-metadata: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0   # the build number is the commit count
+      # A fixed Xcode, so a new or beta Xcode on the runner cannot change the build. 26.6 (Swift
+      # 6.3) is the newest stable Xcode on macos-26. When GitHub removes it, this step fails and
+      # names the Xcodes that are there: pick the newest stable one.
+      - name: Use Xcode 26.6
+        run: |
+          xcode=/Applications/Xcode_26.6.app
+          if [[ ! -d "$xcode" ]]; then
+            echo "::error::$xcode is not on this runner. It has: $(cd /Applications && ls -d Xcode_*.app | tr '\n' ' ')"
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+          swift --version
+      - name: Unit tests
+        run: KAFEL_SWIFT=test scripts/build.sh
+      - name: Build the disk image
+        id: build
+        run: |
+          scripts/release.sh "$GITHUB_REF_NAME"
+          echo "dmg=$HOME/Library/Caches/kafel-dev/release/Kafel-${GITHUB_REF_NAME#v}.dmg" >> "$GITHUB_OUTPUT"
+      - name: Record that this workflow built the disk image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ steps.build.outputs.dmg }}
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          dist="$HOME/Library/Caches/kafel-dev/release"
+          gh release create "$GITHUB_REF_NAME" --title "Kafel $version" --generate-notes \
+            "$dist/Kafel-$version.dmg" "$dist/Kafel-$version.dmg.sha256"
