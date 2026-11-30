@@ -63,7 +63,7 @@ The author, on a laptop with a 4K screen attached. Then anyone who wants a tiny,
 
 macOS 15 and newer can tile a window dragged to a screen edge ("Drag windows to screen edges to tile",
 System Settings > Desktop & Dock > Windows). Both act on the same drop. Kafel snaps again after macOS,
-so Kafel wins; if the two fight, turn the macOS setting off.
+so Kafel wins, also over the 1 pt gap of a macOS tile; if the two fight, turn the macOS setting off.
 
 ## Platform
 

@@ -98,15 +98,16 @@ enum WindowAX {
         if enhanced { AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue) }
     }
 
-    /// Snaps the window, then checks twice and snaps again if something moved it away (macOS's own
-    /// edge tiling also acts on drop, and some apps settle their frame late). `stillWanted` says no
-    /// when the person has pressed the mouse again since: then a new drag or resize wins.
+    /// Snaps the window, then checks 3 times and snaps again if something moved it away (macOS's own
+    /// edge tiling also acts on drop, and some apps settle their frame late). The check is exact:
+    /// macOS's tile can sit just 1 pt inside the quarter. `stillWanted` says no when the person has
+    /// pressed the mouse again since: then a new drag or resize wins.
     static func snap(_ window: AXUIElement, to frame: CGRect, stillWanted: @escaping () -> Bool = { true }) {
         setFrame(window, frame)
-        for delay in [0.25, 0.6] {
+        for delay in [0.25, 0.6, 1.0] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                 guard stillWanted() else { return }
-                if let now = self.frame(window), !isClose(now, frame) { setFrame(window, frame) }
+                if let now = self.frame(window), !isClose(now, frame, tolerance: 0.5) { setFrame(window, frame) }
             }
         }
     }

@@ -286,6 +286,21 @@ enum SelfTest {
                 return pointer
             }
 
+            // macOS's own edge tiling can place the window just after the drop, 1 pt inside the
+            // quarter. Kafel's later check puts it back exactly.
+            if let before = WindowAX.frame(window) {
+                _ = drag(from: before, by: CGVector(dx: -70, dy: 40))
+                controller.handle(.leftMouseDragged, pointer: drop)
+                controller.handle(.leftMouseUp, pointer: drop)
+                let quarter = controller.lastSnap?.axFrame ?? .zero
+                wait(0.1)
+                WindowAX.setFrame(window, quarter.insetBy(dx: 1, dy: 1))
+                wait(1.3)
+                let now = WindowAX.frame(window)
+                check(now.map { WindowAX.isClose($0, quarter, tolerance: 0.5) } ?? false,
+                      "drag path: a 1 pt tile by macOS after the drop is undone: wanted \(quarter), got \(now.map { "\($0)" } ?? "nothing")")
+            }
+
             // A press right after a drop cancels the re-snap: the person's next move or resize wins.
             if let snapped = WindowAX.frame(window) {
                 _ = drag(from: snapped, by: CGVector(dx: -50, dy: 30))
@@ -296,7 +311,7 @@ enum SelfTest {
                 controller.handle(.leftMouseDown, pointer: down)
                 WindowAX.setFrame(window, free)
                 controller.handle(.leftMouseUp, pointer: down)
-                wait(0.8)
+                wait(1.2)
                 let now = WindowAX.frame(window)
                 check(now.map { WindowAX.isClose($0, free, tolerance: 1) } ?? false,
                       "drag path: a new press cancels the re-snap: wanted \(free), got \(now.map { "\($0)" } ?? "nothing")")
