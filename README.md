@@ -36,6 +36,10 @@ KAFEL_SWIFT=test scripts/build.sh          # unit tests
 scripts/release.sh v1.0.0                  # the disk image, in ~/Library/Caches/kafel-dev/release/
 ```
 
+Every push runs the tests and builds the app on GitHub (`.github/workflows/ci.yml`). A version tag
+(`git tag v1.0.1 && git push origin v1.0.1`) builds the disk image and publishes it on the Releases
+page (`.github/workflows/release.yml`).
+
 `build-app.sh` signs with your first "Apple Development" certificate, so the Accessibility
 permission stays across rebuilds. Without one it signs ad hoc, and each rebuild needs the
 permission again.
