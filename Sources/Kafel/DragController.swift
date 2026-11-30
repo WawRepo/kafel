@@ -102,6 +102,8 @@ final class DragController {
     }
 
     private func mouseUp(_ pointer: CGPoint) {
+        // macOS can report one release twice (seen after window drags): act on the first only.
+        guard tracker.phase != .idle else { return }
         let phase = tracker.phase
         let snap = tracker.mouseUp()
         overlay.hide()
