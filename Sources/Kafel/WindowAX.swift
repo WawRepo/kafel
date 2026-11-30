@@ -69,12 +69,14 @@ enum WindowAX {
         whyNotSnappable(window) == nil
     }
 
+    /// Kafel moves only windows that say they are standard windows. When the app does not say (or
+    /// does not answer in time), Kafel leaves the window alone: it could be a dialog.
     private static func whyNotSnappable(_ window: AXUIElement) -> String? {
         if bool(window, "AXFullScreen") == true { return "full screen" }
         if bool(window, kAXMinimizedAttribute) == true { return "minimized" }
         let subrole = string(window, kAXSubroleAttribute)
-        if subrole == nil || subrole == kAXStandardWindowSubrole { return nil }
-        return "subrole \(subrole ?? "?")"
+        if subrole == kAXStandardWindowSubrole { return nil }
+        return "subrole \(subrole ?? "unknown")"
     }
 
     static func frame(_ window: AXUIElement) -> CGRect? {
@@ -97,11 +99,13 @@ enum WindowAX {
     }
 
     /// Snaps the window, then checks twice and snaps again if something moved it away (macOS's own
-    /// edge tiling also acts on drop, and some apps settle their frame late).
-    static func snap(_ window: AXUIElement, to frame: CGRect) {
+    /// edge tiling also acts on drop, and some apps settle their frame late). `stillWanted` says no
+    /// when the person has pressed the mouse again since: then a new drag or resize wins.
+    static func snap(_ window: AXUIElement, to frame: CGRect, stillWanted: @escaping () -> Bool = { true }) {
         setFrame(window, frame)
         for delay in [0.25, 0.6] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                guard stillWanted() else { return }
                 if let now = self.frame(window), !isClose(now, frame) { setFrame(window, frame) }
             }
         }

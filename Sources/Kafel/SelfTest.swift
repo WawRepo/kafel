@@ -1,8 +1,11 @@
+#if KAFEL_SELFTESTS
 import AppKit
 import ApplicationServices
 import KafelCore
 
-/// Checks that run the real app code without the owner. Start with `KAFEL_SELFTEST=<mode>`:
+/// Checks that run the real app code without a person. Only in development builds (the
+/// `KAFEL_SELFTESTS` flag, set by `scripts/build-app.sh`, never by `scripts/release.sh`).
+/// Start with `KAFEL_SELFTEST=<mode>`:
 ///
 /// - `render`: draws the overlay for a few screen sizes and the menu's screen switches (light and dark)
 ///   into PNG files in `KAFEL_OUT`, and checks that a switch saves its screen (in a throw-away
@@ -150,8 +153,9 @@ enum SelfTest {
     // MARK: - screens
 
     private static func screens() -> Int32 {
-        let screens = ScreenReader.screens()
-        for (index, screen) in NSScreen.screens.enumerated() {
+        let attached = NSScreen.screens
+        let screens = ScreenReader.screens(of: attached)
+        for (index, screen) in attached.enumerated() {
             let info = screens[index]
             print("screen \(index): \(ScreenReader.label(of: screen)), scale \(info.scale), frame \(info.frame), usable \(info.visibleFrame)")
             let grid = QuarterGrid(area: info.visibleFrame)
@@ -236,7 +240,7 @@ enum SelfTest {
             print("selftest: info the window server showed the move after \(Int(ms(since: asked))) ms")
             controller.handle(.leftMouseDragged, pointer: CGPoint(x: press.x + 60, y: press.y - 40))
             check(controller.isDragging, "drag path: the move is seen at the first drag event")
-            let last = ScreenReader.screens().last!
+            let last = ScreenReader.screens().last ?? Screen(id: "-", frame: .zero, visibleFrame: .zero, scale: 1)
             let quarter = QuarterGrid(area: last.visibleFrame).frame(of: .topRight)
             let drop = CGPoint(x: quarter.midX, y: quarter.midY)
             controller.handle(.leftMouseDragged, pointer: drop)
@@ -255,10 +259,51 @@ enum SelfTest {
             } else {
                 check(false, "drag path: the window server's frame finds the same window")
             }
+
+            // Drag the window by its title bar to `by` points away; returns the pointer then.
+            func drag(from frame: CGRect, by offset: CGVector, clickCount: Int = 1) -> CGPoint {
+                let down = Coordinates.flip(CGPoint(x: frame.midX, y: frame.minY + 10), mainScreenHeight: height)
+                controller.handle(.leftMouseDown, pointer: down, clickCount: clickCount)
+                let target = frame.offsetBy(dx: offset.dx, dy: offset.dy)
+                WindowAX.setFrame(window, target)
+                let asked = Date()
+                while ms(since: asked) < 1000, !(WindowAX.frame(window).map { WindowAX.isClose($0, target, tolerance: 1) } ?? false) {
+                    wait(0.005)
+                }
+                wait(0.05)
+                let pointer = CGPoint(x: down.x + offset.dx, y: down.y - offset.dy)
+                controller.handle(.leftMouseDragged, pointer: pointer)
+                return pointer
+            }
+
+            // A press right after a drop cancels the re-snap: the person's next move or resize wins.
+            if let snapped = WindowAX.frame(window) {
+                _ = drag(from: snapped, by: CGVector(dx: -50, dy: 30))
+                controller.handle(.leftMouseDragged, pointer: drop)
+                controller.handle(.leftMouseUp, pointer: drop)
+                let free = CGRect(x: snapped.minX + 100, y: snapped.minY + 100, width: 500, height: 400)
+                let down = Coordinates.flip(CGPoint(x: free.midX, y: free.minY + 10), mainScreenHeight: height)
+                controller.handle(.leftMouseDown, pointer: down)
+                WindowAX.setFrame(window, free)
+                controller.handle(.leftMouseUp, pointer: down)
+                wait(0.8)
+                let now = WindowAX.frame(window)
+                check(now.map { WindowAX.isClose($0, free, tolerance: 1) } ?? false,
+                      "drag path: a new press cancels the re-snap: wanted \(free), got \(now.map { "\($0)" } ?? "nothing")")
+            }
+
+            // The second press of a double click zooms the window: never a move.
+            if let before = WindowAX.frame(window) {
+                _ = drag(from: before, by: CGVector(dx: 80, dy: 50), clickCount: 2)
+                check(!controller.isDragging, "drag path: a double click is not a move")
+                controller.handle(.leftMouseUp, pointer: drop)
+                check(controller.lastSnap == nil, "drag path: a double click does not snap")
+            }
         }
 
-        let screens = ScreenReader.screens()
-        let names = NSScreen.screens.map(\.localizedName)
+        let attached = NSScreen.screens
+        let screens = ScreenReader.screens(of: attached)
+        let names = attached.map(\.localizedName)
         for (index, screen) in screens.enumerated() {
             let grid = QuarterGrid(area: screen.visibleFrame)
             for quarter in Quarter.allCases {
@@ -363,3 +408,4 @@ enum SelfTest {
         RunLoop.current.run(until: Date(timeIntervalSinceNow: seconds))
     }
 }
+#endif

@@ -55,10 +55,11 @@ public struct DragTracker: Equatable, Sendable {
         let right = abs(now.maxX - start.maxX) >= t
         let bottom = abs(now.minY - start.minY) >= t
         let top = abs(now.maxY - start.maxY) >= t
-        // A move shifts both opposite edges. A resize keeps at least one edge of each moved pair
-        // in place. (A move can also change the size: macOS gives a tiled window its old size
-        // back when it is dragged.)
-        if (left && right) || (bottom && top) {
+        // A move shifts both opposite edges and the centre. A resize keeps at least one edge of
+        // each moved pair in place; an Option-resize moves both edges but keeps the centre. (A move
+        // can also change the size: macOS gives a tiled window its old size back when it is dragged.)
+        let centreMoved = abs(now.midX - start.midX) >= t || abs(now.midY - start.midY) >= t
+        if ((left && right) || (bottom && top)) && centreMoved {
             phase = .dragging
             return true
         }

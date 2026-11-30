@@ -48,6 +48,19 @@ final class DragTrackerTests: XCTestCase {
         XCTAssertEqual(tracker.phase, .ignored)
     }
 
+    func testOptionResizeFromTheCentreIsNotADrag() {
+        // Option-drag on an edge: both side edges move apart, the centre stays.
+        var tracker = DragTracker()
+        tracker.mouseDown(pointer: CGPoint(x: 900, y: 400), windowFrame: start)
+        XCTAssertFalse(tracker.mouseDragged(pointer: CGPoint(x: 950, y: 400), windowFrame: CGRect(x: 50, y: 100, width: 900, height: 600)))
+        XCTAssertEqual(tracker.phase, .ignored)
+        XCTAssertFalse(tracker.mouseUp())
+        // Option-drag on a corner: all 4 edges move, the centre stays.
+        tracker.mouseDown(pointer: CGPoint(x: 900, y: 700), windowFrame: start)
+        XCTAssertFalse(tracker.mouseDragged(pointer: CGPoint(x: 930, y: 730), windowFrame: CGRect(x: 70, y: 70, width: 860, height: 660)))
+        XCTAssertFalse(tracker.mouseUp())
+    }
+
     func testMoveThatAlsoChangesTheSizeIsADrag() {
         // macOS gives a tiled window its old size back when it is dragged.
         var tracker = DragTracker()

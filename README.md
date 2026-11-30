@@ -55,11 +55,13 @@ way, turn off "Drag windows to screen edges to tile" in System Settings > Deskto
 ## Privacy
 
 Kafel makes no network connections and collects nothing. It saves one setting: the screens you
-switched off. For troubleshooting it writes one line per window drag to the macOS log, which stays
-on your Mac:
+switched off. It never reads window titles or what is inside a window.
+
+For troubleshooting, Kafel writes one debug line per window drag to the macOS log. macOS keeps these
+lines only while someone watches the log live:
 
 ```sh
-/usr/bin/log show --last 1h --predicate 'subsystem == "io.github.wawrepo.kafel"'
+/usr/bin/log stream --level debug --predicate 'subsystem == "io.github.wawrepo.kafel"'
 ```
 
 ## License

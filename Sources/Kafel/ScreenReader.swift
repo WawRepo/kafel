@@ -3,8 +3,8 @@ import KafelCore
 
 /// Reads the attached screens from AppKit.
 enum ScreenReader {
-    static func screens() -> [Screen] {
-        NSScreen.screens.map {
+    static func screens(of attached: [NSScreen] = NSScreen.screens) -> [Screen] {
+        attached.map {
             Screen(id: id(of: $0), frame: $0.frame, visibleFrame: $0.visibleFrame, scale: $0.backingScaleFactor)
         }
     }

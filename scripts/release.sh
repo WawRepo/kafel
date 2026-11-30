@@ -2,8 +2,8 @@
 # Builds the installable disk image: Kafel-<version>.dmg (the app and a link to Applications) and
 # Kafel-<version>.dmg.sha256, in ~/Library/Caches/kafel-dev/release/.
 # Usage: scripts/release.sh [version]    e.g. scripts/release.sh v1.0.0
-# Without a version it uses the newest v* git tag, else 1.0.0. The app is signed ad hoc unless
-# KAFEL_SIGN_IDENTITY names a certificate.
+# Without a version it uses the newest v* git tag, else 1.0.0. The app has no self-tests and is
+# signed ad hoc unless KAFEL_SIGN_IDENTITY names a certificate.
 # For a release with no macOS warning, set KAFEL_SIGN_IDENTITY to a "Developer ID Application"
 # certificate and KAFEL_NOTARY_PROFILE to a profile made with `xcrun notarytool store-credentials`.
 # The script then sends the disk image to Apple's notary service and attaches Apple's answer to it.
@@ -25,7 +25,7 @@ if [[ -n "$notary" && "$identity" != "Developer ID Application"* ]]; then
   exit 1
 fi
 
-KAFEL_DIST="$dist" KAFEL_VERSION="$version" KAFEL_SIGN_IDENTITY="$identity" "$root/scripts/build-app.sh"
+KAFEL_RELEASE=1 KAFEL_DIST="$dist" KAFEL_VERSION="$version" KAFEL_SIGN_IDENTITY="$identity" "$root/scripts/build-app.sh"
 codesign --verify --strict "$dist/Kafel.app"
 
 rm -rf "$stage" "$dmg" "$dmg.sha256"   # only ever our own build output

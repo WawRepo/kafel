@@ -22,6 +22,8 @@ final class DragController {
     private let overlay = Overlay()
     private let isOn: (String) -> Bool
     private var note = Note()
+    /// Counts presses, so a re-snap after a drop gives way to the next press.
+    private var presses = 0
 
     /// For the self-test: the window the press is on, as the window server knows it.
     var trackedWindowID: CGWindowID? { windowID }
@@ -36,14 +38,18 @@ final class DragController {
     func start() {
         WindowAX.setTimeout()
         monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] event in
-            self?.handle(event.type, pointer: NSEvent.mouseLocation)
+            // Where the event happened, not where the pointer is now: Kafel may be a little behind.
+            let pointer = event.cgEvent.map { Coordinates.flip($0.location, mainScreenHeight: WindowAX.mainScreenHeight) }
+                ?? NSEvent.mouseLocation
+            self?.handle(event.type, pointer: pointer, clickCount: event.type == .leftMouseDown ? event.clickCount : 1)
         }
     }
 
-    func handle(_ type: NSEvent.EventType, pointer: CGPoint) {
+    /// `clickCount` is 2 for the second press of a double click.
+    func handle(_ type: NSEvent.EventType, pointer: CGPoint, clickCount: Int = 1) {
         switch type {
         case .leftMouseDown:
-            mouseDown(pointer)
+            mouseDown(pointer, clickCount: clickCount)
         case .leftMouseDragged:
             note.events += 1
             note.distance = max(note.distance, hypot(pointer.x - note.start.x, pointer.y - note.start.y))
@@ -61,13 +67,19 @@ final class DragController {
         }
     }
 
-    private func mouseDown(_ pointer: CGPoint) {
+    private func mouseDown(_ pointer: CGPoint, clickCount: Int) {
+        presses += 1
         note = Note(start: pointer)
         window = nil
         windowID = nil
         lastSnap = nil
+        overlay.hide()   // in case a release was missed
+        // A double click on a title bar zooms the window while the button is down: not a move.
+        guard clickCount < 2 else {
+            tracker.mouseDown(pointer: pointer, windowFrame: nil)
+            return
+        }
         guard AXIsProcessTrusted() else {
-            note.found = "no Accessibility permission"
             tracker.mouseDown(pointer: pointer, windowFrame: nil)
             return
         }
@@ -81,11 +93,12 @@ final class DragController {
             if let frame = WindowAX.frame(found) {
                 if let front, front.pid == pid, WindowAX.isClose(front.bounds, frame, tolerance: 1) {
                     windowID = front.id
-                } else {
-                    windowID = WindowServer.match(pid: pid, frame: frame)?.id
+                } else if let match = WindowServer.match(pid: pid, frame: frame) {
+                    // An app window, not one above the Dock or the menu bar.
+                    if WindowServer.appLayers.contains(match.layer) { windowID = match.id } else { window = nil }
                 }
             }
-            note.found = windowID == nil ? "accessibility only" : "accessibility"
+            note.found = window == nil ? "none (layer)" : windowID == nil ? "accessibility only" : "accessibility"
         case let .none(reason):
             // The hit-test can fail while an app is slow to answer. The window server still knows the
             // window under the pointer: find the same window among the app's windows by its frame.
@@ -110,7 +123,8 @@ final class DragController {
         let result: String
         if snap, let window {
             if let target = SnapPlanner.target(pointer: pointer, screens: screens, isOn: isOn) {
-                WindowAX.snap(window, to: target.axFrame)
+                let press = presses
+                WindowAX.snap(window, to: target.axFrame) { [weak self] in self?.presses == press }
                 lastSnap = target
                 result = "snap to screen \(target.screenIndex) \(target.quarter.name)"
             } else {
@@ -123,11 +137,12 @@ final class DragController {
             default: result = "no snap"
             }
         }
-        // One line per drag (not per click), so a missed drag can be explained afterwards:
-        // /usr/bin/log show --last 1h --predicate 'subsystem == "io.github.wawrepo.kafel"'
-        if note.distance >= 20 {
+        // One line per drag on a window (not per click), so a missed drag can be explained. Debug
+        // level: macOS keeps it only while someone watches the log live:
+        // /usr/bin/log stream --level debug --predicate 'subsystem == "io.github.wawrepo.kafel"'
+        if note.distance >= 20, window != nil {
             let movedAt = note.movedAt.map(String.init) ?? "never"
-            Self.log.notice("""
+            Self.log.debug("""
                 drag app=\(self.note.app, privacy: .public) found=\(self.note.found, privacy: .public) \
                 lookup=\(Int(self.note.lookupMs))ms window-server=\(self.windowID != nil) \
                 events=\(self.note.events) moved-at-event=\(movedAt, privacy: .public) \

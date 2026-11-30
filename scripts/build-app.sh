@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Builds Kafel.app into ~/Library/Caches/kafel-dev/dist/ (release; pass --debug for a debug build).
 # Start it with: open ~/Library/Caches/kafel-dev/dist/Kafel.app
-# KAFEL_VERSION sets the version (default 1.0.0). KAFEL_SIGN_IDENTITY picks the signing certificate;
+# KAFEL_VERSION sets the version (default 1.0.0). KAFEL_RELEASE=1 leaves the self-tests out. KAFEL_SIGN_IDENTITY picks the signing certificate;
 # "-" signs ad hoc. KAFEL_DIST changes the output folder.
 set -eu
 root="${0:A:h:h}"
@@ -11,7 +11,11 @@ scratch="${KAFEL_SCRATCH:-$HOME/Library/Caches/kafel-dev/build/${root:t}}"
 dist="${KAFEL_DIST:-$HOME/Library/Caches/kafel-dev/dist}"
 app="$dist/Kafel.app"
 
-"$root/scripts/build.sh" -c "$config" --product Kafel
+# Development builds carry the self-tests (KAFEL_SELFTEST=...); release builds (KAFEL_RELEASE=1,
+# set by scripts/release.sh) leave them out.
+selftests=(-Xswiftc -DKAFEL_SELFTESTS)
+[[ "${KAFEL_RELEASE:-}" == 1 ]] && selftests=()
+"$root/scripts/build.sh" -c "$config" --product Kafel "${selftests[@]}"
 
 rm -rf "$app"   # only ever our own build output
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
