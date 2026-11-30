@@ -27,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// The tick boxes, saved in Kafel's own defaults (`io.github.wawrepo.kafel`).
+/// The screen switches, saved in Kafel's own defaults (`io.github.wawrepo.kafel`).
 final class Settings {
     private static let key = "screensOff"
     private let defaults: UserDefaults
@@ -38,8 +38,8 @@ final class Settings {
         switches = ScreenSwitches(off: defaults.stringArray(forKey: Self.key) ?? [])
     }
 
-    func toggle(_ screenID: String) {
-        switches.toggle(screenID)
+    func set(_ screenID: String, on: Bool) {
+        switches.set(screenID, on: on)
         defaults.set(switches.saved, forKey: Self.key)
     }
 }

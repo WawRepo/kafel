@@ -63,4 +63,16 @@ final class ScreensTests: XCTestCase {
         XCTAssertTrue(switches.isOn("A"))
         XCTAssertEqual(ScreenSwitches(off: switches.saved), switches)
     }
+
+    func testSetScreenOnAndOff() {
+        var switches = ScreenSwitches(off: ["B"])
+        switches.set("A", on: false)
+        switches.set("A", on: false)
+        XCTAssertEqual(switches.saved, ["A", "B"])
+        switches.set("B", on: true)
+        switches.set("C", on: true)
+        XCTAssertEqual(switches.saved, ["A"])
+        XCTAssertTrue(switches.isOn("B"))
+        XCTAssertFalse(switches.isOn("A"))
+    }
 }

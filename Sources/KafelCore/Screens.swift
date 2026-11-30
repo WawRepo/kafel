@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// One attached screen, as the app reads it from `NSScreen`.
 public struct Screen: Equatable, Sendable {
-    /// Stable id of the display (its UUID), used to save the tick box.
+    /// Stable id of the display (its UUID), used to save its on/off switch.
     public let id: String
     /// The whole screen, in AppKit global coordinates.
     public let frame: CGRect

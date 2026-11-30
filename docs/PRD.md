@@ -38,10 +38,12 @@ The owner, on a laptop with a 4K screen attached. Later: anyone who wants a tiny
 
 ### Menu bar
 
-- A menu bar icon (four tiles). Its menu has one tick box per attached screen, named by the screen and
-  its pixels, for example "4K Display  3840 × 2160". On by default.
+- A menu bar icon (four tiles). Its menu has one Apple-style on/off switch per attached screen, named
+  by the screen and its pixels, for example "4K Display  3840 × 2160". On by default.
+- A click on a switch (or its row) flips it and the menu stays open, so the person can flip several.
+  A click outside the menu closes it. (The owner's wish, 2026-11-30.)
 - When a screen is off, Kafel draws nothing there and snaps nothing there.
-- Kafel remembers each screen's tick box by the display's UUID, across restarts and when the screen is
+- Kafel remembers each screen's switch by the display's UUID, across restarts and when the screen is
   plugged in again.
 - The menu also shows whether Kafel has the Accessibility permission, and has Quit.
 
@@ -73,7 +75,7 @@ so Kafel wins; if the two fight, turn the macOS setting off.
 
 1. **Setup and plan:** this PRD, the rules for working on the repo, the Swift package, build scripts.
 2. **Version 1:** quarter math with unit tests, drag detection, the overlay, snap on drop, the menu bar
-   tick boxes, the app bundle, self-tests.
+   switches, the app bundle, self-tests.
 3. **Owner test and daily use:** the owner grants Accessibility, tests on the 4K screen and the laptop
    screen. Fix what they find.
 4. **Public release:** only on the owner's word. GitHub repo, MIT license, a disk image.

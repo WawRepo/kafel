@@ -14,7 +14,7 @@ enum ScreenReader {
     }
 
     /// The display's UUID: it stays the same across restarts and when the screen is plugged into
-    /// another port, so the tick box stays with the screen.
+    /// another port, so the switch stays with the screen.
     static func id(of screen: NSScreen) -> String {
         guard let displayID = displayID(of: screen),
               let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue(),
@@ -33,9 +33,14 @@ enum ScreenReader {
                       height: screen.frame.height * screen.backingScaleFactor)
     }
 
-    /// The menu text: "4K Display  3840 × 2160".
-    static func label(of screen: NSScreen) -> String {
+    /// The pixels as text: "3840 × 2160".
+    static func pixelText(of screen: NSScreen) -> String {
         let size = pixelSize(of: screen)
-        return "\(screen.localizedName)  \(Int(size.width)) × \(Int(size.height))"
+        return "\(Int(size.width)) × \(Int(size.height))"
+    }
+
+    /// "4K Display  3840 × 2160".
+    static func label(of screen: NSScreen) -> String {
+        "\(screen.localizedName)  \(pixelText(of: screen))"
     }
 }

@@ -1,7 +1,7 @@
 import AppKit
 import ApplicationServices
 
-/// The menu bar item: one tick box per attached screen, the Accessibility state, Quit.
+/// The menu bar item: one on/off switch per attached screen, the Accessibility state, Quit.
 final class StatusMenu: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
@@ -29,12 +29,13 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         menu.addItem(.sectionHeader(title: "Kafel is on for"))
+        // A menu item with its own view keeps the menu open on a click, so the person can flip
+        // several switches; a click outside closes the menu.
         for screen in NSScreen.screens {
             let id = ScreenReader.id(of: screen)
-            let entry = NSMenuItem(title: ScreenReader.label(of: screen), action: #selector(toggle(_:)), keyEquivalent: "")
-            entry.target = self
-            entry.representedObject = id
-            entry.state = settings.switches.isOn(id) ? .on : .off
+            let entry = NSMenuItem()
+            entry.view = SwitchRow(title: screen.localizedName, detail: ScreenReader.pixelText(of: screen),
+                                   isOn: settings.switches.isOn(id)) { [settings] on in settings.set(id, on: on) }
             menu.addItem(entry)
         }
         menu.addItem(.separator())
@@ -50,11 +51,6 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Kafel", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
-    }
-
-    @objc private func toggle(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String else { return }
-        settings.toggle(id)
     }
 
     @objc private func openAccessibility() {

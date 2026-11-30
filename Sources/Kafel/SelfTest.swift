@@ -4,7 +4,9 @@ import KafelCore
 
 /// Checks that run the real app code without the owner. Start with `KAFEL_SELFTEST=<mode>`:
 ///
-/// - `render`: draws the overlay for a few screen sizes into PNG files in `KAFEL_OUT`.
+/// - `render`: draws the overlay for a few screen sizes and the menu's screen switches (light and dark)
+///   into PNG files in `KAFEL_OUT`, and checks that a switch saves its screen (in a throw-away
+///   defaults domain, never Kafel's own).
 /// - `screens`: prints the attached screens and the 4 quarters of each.
 /// - `snap`: opens a test window in a second process and snaps it to every quarter of every screen
 ///   through the Accessibility API, then reads the frame back. Needs the Accessibility permission
@@ -59,7 +61,66 @@ enum SelfTest {
                 failures += 1
             }
         }
+        failures += menuRows(out: out)
         return failures == 0 ? 0 : 1
+    }
+
+    /// The screen switches as the menu shows them, in light and dark mode, and their saving.
+    private static func menuRows(out: String) -> Int {
+        var failures = 0
+        let suite = "io.github.wawrepo.kafel.selftest"
+        guard let defaults = UserDefaults(suiteName: suite) else { return 1 }
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = Settings(defaults: defaults)
+        let rows = [("Built-in Display", "3024 × 1964", "laptop"), ("4K Display", "3840 × 2160", "monitor")].map { title, detail, id in
+            SwitchRow(title: title, detail: detail, isOn: settings.switches.isOn(id)) { on in settings.set(id, on: on) }
+        }
+        rows[1].flip()
+        let saved = defaults.stringArray(forKey: "screensOff") ?? []
+        let ok1 = saved == ["monitor"] && rows[1].toggle.state == .off && rows[0].toggle.state == .on
+        print("selftest: \(ok1 ? "PASS" : "FAIL") menu: switching the 4K display off saves \(saved)")
+        rows[1].flip()
+        let again = defaults.stringArray(forKey: "screensOff") ?? []
+        let ok2 = again.isEmpty && rows[1].toggle.state == .on
+        print("selftest: \(ok2 ? "PASS" : "FAIL") menu: switching it on again saves \(again)")
+        failures += (ok1 ? 0 : 1) + (ok2 ? 0 : 1)
+        rows[1].flip()   // draw one row off
+
+        for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            let width = rows.map(\.frame.width).max()! + 40
+            let header = NSTextField(labelWithString: "Kafel is on for")
+            header.font = .boldSystemFont(ofSize: NSFont.smallSystemFontSize)
+            header.textColor = .secondaryLabelColor
+            let panel = NSView(frame: CGRect(x: 0, y: 0, width: width, height: 26 + SwitchRow.height * 2 + 8))
+            panel.appearance = NSAppearance(named: appearance)
+            header.frame = CGRect(x: SwitchRow.leading, y: panel.frame.height - 24, width: 200, height: 18)
+            panel.addSubview(header)
+            for (index, row) in rows.enumerated() {
+                row.removeFromSuperview()
+                row.frame = CGRect(x: 0, y: panel.frame.height - 26 - SwitchRow.height * CGFloat(index + 1), width: width, height: SwitchRow.height)
+                panel.addSubview(row)
+            }
+            panel.layoutSubtreeIfNeeded()
+            guard let rep = panel.bitmapImageRepForCachingDisplay(in: panel.bounds) else { failures += 1; continue }
+            // The menu's own background is a blur; a plain fill stands in for it.
+            panel.appearance!.performAsCurrentDrawingAppearance {
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+                NSColor.windowBackgroundColor.setFill()
+                panel.bounds.fill()
+                NSGraphicsContext.restoreGraphicsState()
+            }
+            panel.cacheDisplay(in: panel.bounds, to: rep)
+            let path = (out as NSString).appendingPathComponent("menu-\(name).png")
+            if let png = rep.representation(using: .png, properties: [:]), FileManager.default.createFile(atPath: path, contents: png) {
+                print("selftest: PASS render menu \(name) \(path)")
+            } else {
+                print("selftest: FAIL render menu \(name)")
+                failures += 1
+            }
+        }
+        return failures
     }
 
     private static func writeOverlay(_ target: SnapTarget, to path: String) -> Bool {
