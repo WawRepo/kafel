@@ -65,6 +65,16 @@ enum SelfTest {
             }
         }
         failures += menuRows(out: out)
+        // The README's picture of the menu (copy these to docs/images/).
+        for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            let path = (out as NSString).appendingPathComponent("readme-menu-\(name).png")
+            if ReadmeMenuPicture.write(appearance: appearance, to: path) {
+                print("selftest: PASS render README menu \(name) \(path)")
+            } else {
+                print("selftest: FAIL render README menu \(name)")
+                failures += 1
+            }
+        }
         return failures == 0 ? 0 : 1
     }
 
