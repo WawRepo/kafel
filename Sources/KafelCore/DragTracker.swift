@@ -13,14 +13,12 @@ public struct DragTracker: Equatable, Sendable {
         case pressed(start: CGRect, pointer: CGPoint)
         /// The window moves with the pointer.
         case dragging
-        /// Not a window move (no window, a resize, or the pointer went far and the window stayed).
+        /// Not a window move (no window under the pointer, or a resize).
         case ignored
     }
 
     /// An edge must move this many points to count.
     public static let threshold: CGFloat = 1
-    /// When the pointer moves this far and the window has not moved, the drag is not a window move.
-    public static let giveUpDistance: CGFloat = 120
 
     public private(set) var phase: Phase = .idle
 
@@ -46,29 +44,25 @@ public struct DragTracker: Equatable, Sendable {
 
     /// The pointer moved with the button down. `windowFrame` is the window's frame now, nil if it
     /// could not be read this time. Returns true once: when the window move starts.
+    ///
+    /// While the window stays put (selecting text, or a move the window server has not shown yet), it
+    /// keeps waiting until the button goes up: a fast drag can take the pointer far before the window's
+    /// new frame shows.
     public mutating func mouseDragged(pointer: CGPoint, windowFrame: CGRect?) -> Bool {
-        guard case let .pressed(start, startPointer) = phase else { return false }
-        if let now = windowFrame {
-            let t = Self.threshold
-            let left = abs(now.minX - start.minX) >= t
-            let right = abs(now.maxX - start.maxX) >= t
-            let bottom = abs(now.minY - start.minY) >= t
-            let top = abs(now.maxY - start.maxY) >= t
-            // A move shifts both opposite edges. A resize keeps at least one edge of each moved pair
-            // in place. (A move can also change the size: macOS gives a tiled window its old size
-            // back when it is dragged.)
-            if (left && right) || (bottom && top) {
-                phase = .dragging
-                return true
-            }
-            if left || right || bottom || top {
-                phase = .ignored
-                return false
-            }
+        guard case let .pressed(start, _) = phase, let now = windowFrame else { return false }
+        let t = Self.threshold
+        let left = abs(now.minX - start.minX) >= t
+        let right = abs(now.maxX - start.maxX) >= t
+        let bottom = abs(now.minY - start.minY) >= t
+        let top = abs(now.maxY - start.maxY) >= t
+        // A move shifts both opposite edges. A resize keeps at least one edge of each moved pair
+        // in place. (A move can also change the size: macOS gives a tiled window its old size
+        // back when it is dragged.)
+        if (left && right) || (bottom && top) {
+            phase = .dragging
+            return true
         }
-        let dx = pointer.x - startPointer.x
-        let dy = pointer.y - startPointer.y
-        if (dx * dx + dy * dy).squareRoot() >= Self.giveUpDistance {
+        if left || right || bottom || top {
             phase = .ignored
         }
         return false

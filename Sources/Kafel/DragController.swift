@@ -1,19 +1,33 @@
 import AppKit
 import ApplicationServices
 import KafelCore
+import os
 
 /// Watches the mouse in all apps. When a window moves with the pointer, it shows the 4 quarters of
 /// the screen under the pointer; on mouse up it snaps the window to the lit quarter.
 ///
 /// Watching mouse events in other apps needs no permission. Reading and moving their windows needs
 /// the Accessibility permission; without it nothing happens.
+///
+/// To see the move, Kafel reads the window's frame from the window server: it changes at once. An
+/// app's own Accessibility answer can come late, so a fast drag looked like "the window did not move".
 final class DragController {
+    private static let log = Logger(subsystem: "io.github.wawrepo.kafel", category: "drag")
+
     private var tracker = DragTracker()
     private var window: AXUIElement?
+    private var windowID: CGWindowID?
     private var screens: [Screen] = []
     private var monitor: Any?
     private let overlay = Overlay()
     private let isOn: (String) -> Bool
+    private var note = Note()
+
+    /// For the self-test: the window the press is on, as the window server knows it.
+    var trackedWindowID: CGWindowID? { windowID }
+    var isDragging: Bool { tracker.isDragging }
+    /// For the self-test: where the last drop snapped to.
+    private(set) var lastSnap: SnapTarget?
 
     init(isOn: @escaping (String) -> Bool) {
         self.isOn = isOn
@@ -29,26 +43,102 @@ final class DragController {
     func handle(_ type: NSEvent.EventType, pointer: CGPoint) {
         switch type {
         case .leftMouseDown:
-            window = AXIsProcessTrusted() ? WindowAX.window(at: pointer) : nil
-            tracker.mouseDown(pointer: pointer, windowFrame: window.flatMap(WindowAX.frame))
+            mouseDown(pointer)
         case .leftMouseDragged:
+            note.events += 1
+            note.distance = max(note.distance, hypot(pointer.x - note.start.x, pointer.y - note.start.y))
             if tracker.isDragging {
                 updateOverlay(pointer)
-            } else if tracker.wantsWindowFrame, let window,
-                      tracker.mouseDragged(pointer: pointer, windowFrame: WindowAX.frame(window)) {
+            } else if tracker.wantsWindowFrame, tracker.mouseDragged(pointer: pointer, windowFrame: currentFrame()) {
+                note.movedAt = note.events
                 screens = ScreenReader.screens()
                 updateOverlay(pointer)
             }
         case .leftMouseUp:
-            let snap = tracker.mouseUp()
-            overlay.hide()
-            if snap, let window, let target = SnapPlanner.target(pointer: pointer, screens: screens, isOn: isOn) {
-                WindowAX.snap(window, to: target.axFrame)
-            }
-            window = nil
+            mouseUp(pointer)
         default:
             break
         }
+    }
+
+    private func mouseDown(_ pointer: CGPoint) {
+        note = Note(start: pointer)
+        window = nil
+        windowID = nil
+        lastSnap = nil
+        guard AXIsProcessTrusted() else {
+            note.found = "no Accessibility permission"
+            tracker.mouseDown(pointer: pointer, windowFrame: nil)
+            return
+        }
+        let started = Date()
+        let front = WindowServer.frontWindow(at: Coordinates.flip(pointer, mainScreenHeight: WindowAX.mainScreenHeight))
+        note.app = front?.owner ?? "?"
+        switch WindowAX.lookup(at: pointer) {
+        case let .window(found):
+            window = found
+            let pid = WindowAX.pid(of: found)
+            if let frame = WindowAX.frame(found) {
+                if let front, front.pid == pid, WindowAX.isClose(front.bounds, frame, tolerance: 1) {
+                    windowID = front.id
+                } else {
+                    windowID = WindowServer.match(pid: pid, frame: frame)?.id
+                }
+            }
+            note.found = windowID == nil ? "accessibility only" : "accessibility"
+        case let .none(reason):
+            // The hit-test can fail while an app is slow to answer. The window server still knows the
+            // window under the pointer: find the same window among the app's windows by its frame.
+            if let front, front.layer == 0, let found = WindowAX.window(ofProcess: front.pid, frame: front.bounds) {
+                window = found
+                windowID = front.id
+                note.found = "window server (hit-test: \(reason))"
+            } else {
+                note.found = "none (\(reason))"
+            }
+        }
+        note.lookupMs = Date().timeIntervalSince(started) * 1000
+        tracker.mouseDown(pointer: pointer, windowFrame: currentFrame())
+    }
+
+    private func mouseUp(_ pointer: CGPoint) {
+        let phase = tracker.phase
+        let snap = tracker.mouseUp()
+        overlay.hide()
+        let result: String
+        if snap, let window {
+            if let target = SnapPlanner.target(pointer: pointer, screens: screens, isOn: isOn) {
+                WindowAX.snap(window, to: target.axFrame)
+                lastSnap = target
+                result = "snap to screen \(target.screenIndex) \(target.quarter.name)"
+            } else {
+                result = "no snap: Kafel is off for this screen"
+            }
+        } else {
+            switch phase {
+            case .pressed: result = "no snap: the window did not move"
+            case .ignored: result = window == nil ? "no snap: no window" : "no snap: a resize"
+            default: result = "no snap"
+            }
+        }
+        // One line per drag (not per click), so a missed drag can be explained afterwards:
+        // log show --last 1h --predicate 'subsystem == "io.github.wawrepo.kafel"'
+        if note.distance >= 20 {
+            let movedAt = note.movedAt.map(String.init) ?? "never"
+            Self.log.notice("""
+                drag app=\(self.note.app, privacy: .public) found=\(self.note.found, privacy: .public) \
+                lookup=\(Int(self.note.lookupMs))ms window-server=\(self.windowID != nil) \
+                events=\(self.note.events) moved-at-event=\(movedAt, privacy: .public) \
+                distance=\(Int(self.note.distance))pt result=\(result, privacy: .public)
+                """)
+        }
+        window = nil
+        windowID = nil
+    }
+
+    /// The window's frame now: from the window server when it knows the window, else from the app.
+    private func currentFrame() -> CGRect? {
+        windowID.flatMap(WindowServer.bounds(of:)) ?? window.flatMap(WindowAX.frame)
     }
 
     private func updateOverlay(_ pointer: CGPoint) {
@@ -57,5 +147,16 @@ final class DragController {
         } else {
             overlay.hide()
         }
+    }
+
+    /// What happened during one press, for the log line.
+    private struct Note {
+        var start = CGPoint.zero
+        var app = "?"
+        var found = ""
+        var lookupMs = 0.0
+        var events = 0
+        var movedAt: Int?
+        var distance: CGFloat = 0
     }
 }

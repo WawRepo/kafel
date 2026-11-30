@@ -9,6 +9,8 @@ import KafelCore
 /// - `snap`: opens a test window in a second process and snaps it to every quarter of every screen
 ///   through the Accessibility API, then reads the frame back. Needs the Accessibility permission
 ///   (exit code 2 without it). It moves only its own test window, never the mouse.
+/// - `probe`: read only. For each app window on screen: does the Accessibility hit-test on its title
+///   bar find it, and how long do the app and the window server take to answer. Moves nothing.
 /// - `testwindow`: the test window for `snap` (used by `snap` itself).
 ///
 /// Prints `selftest: PASS/FAIL` lines. Exit code 1 on a failure.
@@ -18,9 +20,10 @@ enum SelfTest {
         case "render": return render()
         case "screens": return screens()
         case "snap": return snap()
+        case "probe": return probe()
         case "testwindow": return testWindow()
         default:
-            print("selftest: FAIL unknown mode \(mode) (render, screens, snap)")
+            print("selftest: FAIL unknown mode \(mode) (render, screens, snap, probe)")
             return 1
         }
     }
@@ -152,6 +155,47 @@ enum SelfTest {
             check(false, "read the test window's frame")
         }
 
+        // The whole drag path of the app, fed with pointer positions (the real mouse never moves):
+        // press on the title bar, the window moves, drop on a quarter of the last screen.
+        if let start = WindowAX.frame(window) {
+            let controller = DragController(isOn: { _ in true })
+            let height = WindowAX.mainScreenHeight
+            let press = Coordinates.flip(CGPoint(x: start.midX, y: start.minY + 10), mainScreenHeight: height)
+            controller.handle(.leftMouseDown, pointer: press)
+            check(controller.trackedWindowID != nil, "drag path: the window server knows the test window")
+            // In a real drag the window server moves the window before Kafel sees the event. Here the
+            // test app moves it, a little later: wait until the window server shows the new frame.
+            let moved = start.offsetBy(dx: 60, dy: 40)
+            WindowAX.setFrame(window, moved)
+            let asked = Date()
+            while ms(since: asked) < 1000,
+                  !(controller.trackedWindowID.flatMap(WindowServer.bounds(of:)).map { WindowAX.isClose($0, moved, tolerance: 1) } ?? false) {
+                wait(0.005)
+            }
+            print("selftest: info the window server showed the move after \(Int(ms(since: asked))) ms")
+            controller.handle(.leftMouseDragged, pointer: CGPoint(x: press.x + 60, y: press.y - 40))
+            check(controller.isDragging, "drag path: the move is seen at the first drag event")
+            let last = ScreenReader.screens().last!
+            let quarter = QuarterGrid(area: last.visibleFrame).frame(of: .topRight)
+            let drop = CGPoint(x: quarter.midX, y: quarter.midY)
+            controller.handle(.leftMouseDragged, pointer: drop)
+            controller.handle(.leftMouseUp, pointer: drop)
+            wait(0.8)
+            let got = WindowAX.frame(window)
+            let wanted = controller.lastSnap?.axFrame
+            check(controller.lastSnap?.quarter == .topRight && got != nil && wanted != nil && WindowAX.isClose(got!, wanted!, tolerance: 1),
+                  "drag path: drop snaps to top right: wanted \(wanted.map { "\($0)" } ?? "nothing"), got \(got.map { "\($0)" } ?? "nothing")")
+            // The fallback when the hit-test fails: find the window by the window server's frame.
+            if let id = WindowServer.match(pid: helper.processIdentifier, frame: got ?? .zero)?.id,
+               let bounds = WindowServer.bounds(of: id) {
+                let again = WindowAX.window(ofProcess: helper.processIdentifier, frame: bounds)
+                check(again.flatMap(WindowAX.frame).map { WindowAX.isClose($0, bounds, tolerance: 1) } ?? false,
+                      "drag path: the window server's frame finds the same window")
+            } else {
+                check(false, "drag path: the window server's frame finds the same window")
+            }
+        }
+
         let screens = ScreenReader.screens()
         let names = NSScreen.screens.map(\.localizedName)
         for (index, screen) in screens.enumerated() {
@@ -176,6 +220,65 @@ enum SelfTest {
             }
         }
         return failures == 0 ? 0 : 1
+    }
+
+    // MARK: - probe
+
+    private static func probe() -> Int32 {
+        guard AXIsProcessTrusted() else {
+            print("selftest: SKIP probe: this process may not use Accessibility")
+            return 2
+        }
+        WindowAX.setTimeout()
+        let all = WindowServer.windows()
+        var count = 0
+        for (index, info) in all.enumerated() where info.layer == 0 && info.bounds.width >= 100 && info.bounds.height >= 60 {
+            // A point on the title bar, unless a window in front covers it.
+            let point = CGPoint(x: info.bounds.midX, y: info.bounds.minY + 12)
+            let label = "\(info.owner) \(Int(info.bounds.width))×\(Int(info.bounds.height))"
+            if all[..<index].contains(where: { $0.bounds.contains(point) }) {
+                print("probe: \(label): title bar covered")
+                continue
+            }
+            count += 1
+            let appKitPoint = Coordinates.flip(point, mainScreenHeight: WindowAX.mainScreenHeight)
+            var started = Date()
+            let lookup = WindowAX.lookup(at: appKitPoint)
+            let lookupMs = ms(since: started)
+            var found: String
+            switch lookup {
+            case let .window(window):
+                let frame = WindowAX.frame(window)
+                found = frame.map { WindowAX.isClose($0, info.bounds, tolerance: 1) } == true ? "found" : "found, other frame \(frame.map { "\($0)" } ?? "?")"
+            case let .none(reason):
+                found = "none: \(reason)"
+            }
+            started = Date()
+            let fallback = WindowAX.window(ofProcess: info.pid, frame: info.bounds)
+            let fallbackMs = ms(since: started)
+            var axTimes: [Double] = []
+            var cgTimes: [Double] = []
+            if let window = fallback ?? WindowAX.window(at: appKitPoint) {
+                for _ in 0..<10 {
+                    started = Date()
+                    _ = WindowAX.frame(window)
+                    axTimes.append(ms(since: started))
+                    started = Date()
+                    _ = WindowServer.bounds(of: info.id)
+                    cgTimes.append(ms(since: started))
+                }
+            }
+            func stat(_ t: [Double]) -> String {
+                t.isEmpty ? "-" : String(format: "avg %.1f max %.1f ms", t.reduce(0, +) / Double(t.count), t.max()!)
+            }
+            print("probe: \(label): hit-test \(found) in \(Int(lookupMs)) ms; by frame \(fallback == nil ? "none" : "found") in \(Int(fallbackMs)) ms; app frame \(stat(axTimes)); window server \(stat(cgTimes))")
+        }
+        print("selftest: PASS probe \(count) windows")
+        return 0
+    }
+
+    private static func ms(since date: Date) -> Double {
+        Date().timeIntervalSince(date) * 1000
     }
 
     private static func testWindow() -> Int32 {

@@ -55,14 +55,24 @@ final class DragTrackerTests: XCTestCase {
         XCTAssertTrue(tracker.mouseDragged(pointer: CGPoint(x: 980, y: 1060), windowFrame: CGRect(x: 600, y: 470, width: 800, height: 600)))
     }
 
-    func testContentDragGivesUpWhenThePointerGoesFar() {
+    func testContentDragNeverSnaps() {
+        // Selecting text: the pointer goes far, the window stays.
         var tracker = DragTracker()
         tracker.mouseDown(pointer: CGPoint(x: 400, y: 400), windowFrame: start)
         XCTAssertFalse(tracker.mouseDragged(pointer: CGPoint(x: 450, y: 400), windowFrame: start))
+        XCTAssertFalse(tracker.mouseDragged(pointer: CGPoint(x: 1400, y: 900), windowFrame: start))
         XCTAssertTrue(tracker.wantsWindowFrame)
-        XCTAssertFalse(tracker.mouseDragged(pointer: CGPoint(x: 400, y: 520), windowFrame: start))
-        XCTAssertEqual(tracker.phase, .ignored)
         XCTAssertFalse(tracker.mouseUp())
+    }
+
+    func testLateWindowMoveAfterAFastDragStillCounts() {
+        // A fast drag: the pointer is 300 pt away before the window's new frame shows.
+        var tracker = DragTracker()
+        tracker.mouseDown(pointer: CGPoint(x: 400, y: 110), windowFrame: start)
+        XCTAssertFalse(tracker.mouseDragged(pointer: CGPoint(x: 550, y: 110), windowFrame: start))
+        XCTAssertFalse(tracker.mouseDragged(pointer: CGPoint(x: 700, y: 110), windowFrame: nil))
+        XCTAssertTrue(tracker.mouseDragged(pointer: CGPoint(x: 720, y: 110), windowFrame: start.offsetBy(dx: 320, dy: 0)))
+        XCTAssertTrue(tracker.mouseUp())
     }
 
     func testUnreadableFrameOrTinyJitterKeepsWaiting() {

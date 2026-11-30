@@ -15,13 +15,26 @@ enum WindowAX {
 
     static var mainScreenHeight: CGFloat { NSScreen.screens.first?.frame.maxY ?? 0 }
 
+    /// What the Accessibility hit-test found under a point.
+    enum Lookup {
+        case window(AXUIElement)
+        /// No window Kafel may move; the text says why (for the log and the probe self-test).
+        case none(String)
+    }
+
     /// The app window under a point (AppKit coordinates), or nil when there is none or it is one
     /// Kafel leaves alone (full screen, a dialog, a panel, or Kafel's own).
     static func window(at point: CGPoint) -> AXUIElement? {
+        if case let .window(window) = lookup(at: point) { return window }
+        return nil
+    }
+
+    static func lookup(at point: CGPoint) -> Lookup {
         let p = Coordinates.flip(point, mainScreenHeight: mainScreenHeight)
         var hit: AXUIElement?
-        guard AXUIElementCopyElementAtPosition(systemWide, Float(p.x), Float(p.y), &hit) == .success,
-              let hit, pid(of: hit) != getpid() else { return nil }
+        let error = AXUIElementCopyElementAtPosition(systemWide, Float(p.x), Float(p.y), &hit)
+        guard error == .success, let hit else { return .none("hit-test error \(error.rawValue)") }
+        guard pid(of: hit) != getpid() else { return .none("Kafel's own window") }
         var window: AXUIElement?
         if string(hit, kAXRoleAttribute) == kAXWindowRole {
             window = hit
@@ -38,14 +51,30 @@ enum WindowAX {
                 current = parent
             }
         }
-        guard let window, isSnappable(window) else { return nil }
-        return window
+        guard let window else { return .none("no window above a \(string(hit, kAXRoleAttribute) ?? "?")") }
+        if let reason = whyNotSnappable(window) { return .none(reason) }
+        return .window(window)
+    }
+
+    /// The app's window with this frame (Accessibility coordinates), when Kafel may move it. For when
+    /// the hit-test fails but the window server knows the window under the pointer.
+    static func window(ofProcess pid: pid_t, frame: CGRect) -> AXUIElement? {
+        windows(ofProcess: pid).first { window in
+            guard let now = self.frame(window) else { return false }
+            return isClose(now, frame, tolerance: 1) && isSnappable(window)
+        }
     }
 
     static func isSnappable(_ window: AXUIElement) -> Bool {
-        if bool(window, "AXFullScreen") == true || bool(window, kAXMinimizedAttribute) == true { return false }
+        whyNotSnappable(window) == nil
+    }
+
+    private static func whyNotSnappable(_ window: AXUIElement) -> String? {
+        if bool(window, "AXFullScreen") == true { return "full screen" }
+        if bool(window, kAXMinimizedAttribute) == true { return "minimized" }
         let subrole = string(window, kAXSubroleAttribute)
-        return subrole == nil || subrole == kAXStandardWindowSubrole
+        if subrole == nil || subrole == kAXStandardWindowSubrole { return nil }
+        return "subrole \(subrole ?? "?")"
     }
 
     static func frame(_ window: AXUIElement) -> CGRect? {
