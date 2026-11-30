@@ -1,16 +1,31 @@
+<p align="center"><img src="assets/logo.png" width="128" height="128" alt="Kafel logo: four tiles, one lit"></p>
+
 # Kafel
 
 A very small macOS menu bar app that splits each screen into 4 equal quarters.
 
 Drag any window. Kafel draws the 4 quarters on the screen under the pointer and lights the one the
-window will fill. Drop it, and the window fills that quarter. A 4K screen gives 4 HD quarters.
+window will fill. Drop it, and the window fills that quarter. A 4K screen gives 4 Full HD quarters.
 
 The menu bar icon has one on/off switch per attached screen: Kafel on or off for that screen.
 
 No settings window, no keyboard shortcuts, no other layouts. For more, use
 [Rectangle](https://github.com/rxhanson/Rectangle).
 
-## Build
+*Kafel* is Polish for "tile".
+
+## Install
+
+1. Download `Kafel-<version>.dmg` from the [Releases](../../releases) page, open it, and drag Kafel
+   to Applications.
+2. Open Kafel. The release is not notarized by Apple, so macOS stops it the first time. Go to
+   System Settings > Privacy & Security, find "Kafel was blocked", and click **Open Anyway**.
+3. macOS asks for the Accessibility permission. Turn Kafel on in System Settings > Privacy &
+   Security > Accessibility. Until then the menu bar icon is a warning sign.
+
+To start Kafel at login, add it in System Settings > General > Login Items.
+
+## Build from source
 
 Needs macOS 14 or newer and Swift 6 (Xcode or the command line tools).
 
@@ -18,14 +33,34 @@ Needs macOS 14 or newer and Swift 6 (Xcode or the command line tools).
 scripts/build-app.sh                       # writes ~/Library/Caches/kafel-dev/dist/Kafel.app
 open ~/Library/Caches/kafel-dev/dist/Kafel.app
 KAFEL_SWIFT=test scripts/build.sh          # unit tests
+scripts/release.sh v1.0.0                  # the disk image, in ~/Library/Caches/kafel-dev/release/
 ```
 
-## Permission
+`build-app.sh` signs with your first "Apple Development" certificate, so the Accessibility
+permission stays across rebuilds. Without one it signs ad hoc, and each rebuild needs the
+permission again.
 
-Kafel moves other apps' windows through the macOS Accessibility API. On first launch macOS asks for
-the permission. Turn Kafel on in System Settings > Privacy & Security > Accessibility.
+## How it works
 
-Kafel makes no network connections and collects nothing.
+- A global mouse monitor sees the button go down, the drag and the release in any app. It needs no
+  permission and sees only the mouse, never the keyboard.
+- The window server's window list tells Kafel when the window under the pointer moves with it.
+- On release, the macOS Accessibility API moves and resizes that window to the lit quarter. Kafel
+  leaves full-screen windows, dialogs and panels alone.
+- Kafel splits each screen's usable area: below the menu bar and beside the Dock.
+
+macOS 15 and newer can also tile a window dragged to a screen edge. If the two get in each other's
+way, turn off "Drag windows to screen edges to tile" in System Settings > Desktop & Dock.
+
+## Privacy
+
+Kafel makes no network connections and collects nothing. It saves one setting: the screens you
+switched off. For troubleshooting it writes one line per window drag to the macOS log, which stays
+on your Mac:
+
+```sh
+/usr/bin/log show --last 1h --predicate 'subsystem == "io.github.wawrepo.kafel"'
+```
 
 ## License
 

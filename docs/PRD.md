@@ -7,7 +7,7 @@ Rectangle (free, MIT) and Rectangle Pro (paid) do this and much more. Kafel does
 
 ## Users
 
-The owner, on a laptop with a 4K screen attached. Later: anyone who wants a tiny, free window splitter.
+The author, on a laptop with a 4K screen attached. Then anyone who wants a tiny, free window splitter.
 
 ## Version 1
 
@@ -15,7 +15,7 @@ The owner, on a laptop with a 4K screen attached. Later: anyone who wants a tiny
 
 - Each screen splits into 4 equal quarters: top left, top right, bottom left, bottom right.
 - Kafel splits the screen's **usable area**: below the menu bar and beside the Dock. Windows never
-  hide under the menu bar or the Dock. (The owner's choice, 2026-11-29.)
+  hide under the menu bar or the Dock. (The author's choice, 2026-11-29.)
   - A 4K screen at 1x (3840 × 2160) with a 30 pt menu bar gives quarters of 1920 × 1065 pixels.
   - A 4K screen at "looks like 1920 × 1080" (2x, Retina) gives quarters of 960 × 527 points, which is
     1920 × 1054 pixels.
@@ -41,7 +41,7 @@ The owner, on a laptop with a 4K screen attached. Later: anyone who wants a tiny
 - A menu bar icon (four tiles). Its menu has one Apple-style on/off switch per attached screen, named
   by the screen and its pixels, for example "4K Display  3840 × 2160". On by default.
 - A click on a switch (or its row) flips it and the menu stays open, so the person can flip several.
-  A click outside the menu closes it. (The owner's wish, 2026-11-30.)
+  A click outside the menu closes it. (The author's wish, 2026-11-30.)
 - When a screen is off, Kafel draws nothing there and snaps nothing there.
 - Kafel remembers each screen's switch by the display's UUID, across restarts and when the screen is
   plugged in again.
@@ -69,13 +69,14 @@ so Kafel wins; if the two fight, turn the macOS setting off.
 
 - macOS 14 or newer, Apple Silicon and Intel. Native Swift and AppKit.
 - No network, no telemetry, no account.
-- License MIT. The repo goes public only after the owner's test and the owner's word.
+- License MIT. Public on GitHub, with a disk image on the Releases page. The release is signed ad hoc
+  (not notarized); `scripts/release.sh` can sign and notarize with a Developer ID certificate.
 
 ## Milestones
 
 1. **Setup and plan:** this PRD, the rules for working on the repo, the Swift package, build scripts.
 2. **Version 1:** quarter math with unit tests, drag detection, the overlay, snap on drop, the menu bar
    switches, the app bundle, self-tests.
-3. **Owner test and daily use:** the owner grants Accessibility, tests on the 4K screen and the laptop
-   screen. Fix what they find.
-4. **Public release:** only on the owner's word. GitHub repo, MIT license, a disk image.
+3. **Daily use test:** grant Accessibility, test on the 4K screen and the laptop screen. Fix what
+   comes up.
+4. **Public release:** GitHub repo, MIT license, logo and app icon, a disk image.
