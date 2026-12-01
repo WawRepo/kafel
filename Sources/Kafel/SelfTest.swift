@@ -21,6 +21,11 @@ import KafelCore
 /// Prints `selftest: PASS/FAIL` lines. Exit code 1 on a failure.
 enum SelfTest {
     static func run(_ mode: String) -> Int32 {
+        #if arch(x86_64)
+        print("selftest: info this is the x86_64 (Intel) code")
+        #elseif arch(arm64)
+        print("selftest: info this is the arm64 (Apple Silicon) code")
+        #endif
         switch mode {
         case "render": return render()
         case "screens": return screens()

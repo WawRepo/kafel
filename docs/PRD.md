@@ -76,7 +76,8 @@ so Kafel wins, also over the 1 pt gap of a macOS tile; if the two fight, turn th
 
 ## Platform
 
-- macOS 14 or newer, Apple Silicon and Intel. Native Swift and AppKit.
+- macOS 14 or newer, Apple Silicon and Intel: the release is one universal app. Native Swift and
+  AppKit.
 - No network, no telemetry, no account.
 - License MIT. Public on GitHub, with a disk image on the Releases page. The release is signed ad hoc
   (not notarized); `scripts/release.sh` can sign and notarize with a Developer ID certificate.

@@ -2,7 +2,7 @@
 # Builds Kafel.app into ~/Library/Caches/kafel-dev/dist/ (release; pass --debug for a debug build).
 # Start it with: open ~/Library/Caches/kafel-dev/dist/Kafel.app
 # KAFEL_VERSION sets the version (default 1.1.0). KAFEL_RELEASE=1 leaves the self-tests out. KAFEL_SIGN_IDENTITY picks the signing certificate;
-# "-" signs ad hoc. KAFEL_DIST changes the output folder.
+# "-" signs ad hoc. KAFEL_DIST changes the output folder. KAFEL_ARCHS picks the CPUs, e.g. "arm64 x86_64".
 set -eu
 root="${0:A:h:h}"
 config=release
@@ -15,11 +15,25 @@ app="$dist/Kafel.app"
 # set by scripts/release.sh) leave them out.
 selftests=(-Xswiftc -DKAFEL_SELFTESTS)
 [[ "${KAFEL_RELEASE:-}" == 1 ]] && selftests=()
-"$root/scripts/build.sh" -c "$config" --product Kafel "${selftests[@]}"
+# Release builds run on Apple Silicon and Intel Macs (one universal binary). Development builds are
+# only for this Mac's CPU, which builds faster.
+wanted="${KAFEL_ARCHS:-}"
+[[ -z "$wanted" && "${KAFEL_RELEASE:-}" == 1 ]] && wanted="arm64 x86_64"
+archs=()
+for arch in ${=wanted}; do archs+=(--arch "$arch"); done
+"$root/scripts/build.sh" -c "$config" --product Kafel "${archs[@]}" "${selftests[@]}"
+bin=$(cd "$root" && swift build --scratch-path "$scratch" -c "$config" "${archs[@]}" --show-bin-path)
 
 rm -rf "$app"   # only ever our own build output
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$scratch/$config/Kafel" "$app/Contents/MacOS/Kafel"
+cp "$bin/Kafel" "$app/Contents/MacOS/Kafel"
+have=$(lipo -archs "$app/Contents/MacOS/Kafel")
+for arch in ${=wanted}; do
+  if [[ " $have " != *" $arch "* ]]; then
+    echo "build-app.sh: the binary is for $have, not $arch" >&2
+    exit 1
+  fi
+done
 # The icon comes from scripts/make-icon.swift (run it again after changing the logo).
 cp "$root/assets/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 
@@ -60,4 +74,4 @@ if ! output=$(codesign --force --options runtime --sign "$identity" "$timestamp"
 fi
 signed="ad hoc"
 [[ "$identity" != "-" ]] && signed="certificate"
-echo "Built $app ($config, version $version, build $build_number, signed: $signed)"
+echo "Built $app ($config, version $version, build $build_number, $have, signed: $signed)"

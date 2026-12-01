@@ -49,9 +49,10 @@ Every push runs the tests and builds the app on GitHub (`.github/workflows/ci.ym
 (`git tag v1.0.1 && git push origin v1.0.1`) builds the disk image and publishes it on the Releases
 page (`.github/workflows/release.yml`).
 
-`build-app.sh` signs with your first "Apple Development" certificate, so the Accessibility
-permission stays across rebuilds. Without one it signs ad hoc, and each rebuild needs the
-permission again.
+`build-app.sh` builds for your Mac's CPU. The release is one universal app (Apple Silicon and
+Intel); `KAFEL_ARCHS="arm64 x86_64"` does the same for any build. `build-app.sh` signs with your
+first "Apple Development" certificate, so the Accessibility permission stays across rebuilds.
+Without one it signs ad hoc, and each rebuild needs the permission again.
 
 ## How it works
 
