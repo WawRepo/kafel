@@ -53,6 +53,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$build_number</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>LSUIElement</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
@@ -60,6 +61,16 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
+
+# Every program file in the app must have Apple Silicon code. macOS runs an Intel-only part through
+# Rosetta and shows the person "Support Ending for Intel-based Apps". Checked with lipo: nothing runs.
+for file in "$app"/**/*(.N); do
+  archs_of=$(lipo -archs "$file" 2>/dev/null) || continue
+  if [[ " $archs_of " != *" arm64 "* ]]; then
+    echo "build-app.sh: ${file#$app/} has no arm64 code ($archs_of)" >&2
+    exit 1
+  fi
+done
 
 # By default, sign with the local development certificate if there is one, else ad hoc. The
 # Accessibility permission belongs to the signature: with a certificate it stays across rebuilds,
