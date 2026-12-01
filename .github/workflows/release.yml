@@ -60,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Install gjs, zip and the schema compiler
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gjs libglib2.0-bin zip
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gjs libglib2.0-bin zip unzip
       - name: Unit tests
         run: gjs -m gnome/tests/tiles-test.js
       - name: Pack the extension zip

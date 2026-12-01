@@ -2,14 +2,14 @@
 # Builds the installable disk image: Kafel-<version>.dmg (the app and a link to Applications) and
 # Kafel-<version>.dmg.sha256, in ~/Library/Caches/kafel-dev/release/.
 # Usage: scripts/release.sh [version]    e.g. scripts/release.sh v1.0.0
-# Without a version it uses the newest v* git tag, else 1.1.1. The app has no self-tests and is
+# Without a version it uses the newest v* git tag, else 1.2.0. The app has no self-tests and is
 # signed ad hoc unless KAFEL_SIGN_IDENTITY names a certificate.
 # For a release with no macOS warning, set KAFEL_SIGN_IDENTITY to a "Developer ID Application"
 # certificate and KAFEL_NOTARY_PROFILE to a profile made with `xcrun notarytool store-credentials`.
 # The script then sends the disk image to Apple's notary service and attaches Apple's answer to it.
 set -eu
 root="${0:A:h:h}"
-tag="${1:-$(git -C "$root" describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || echo 1.1.1)}"
+tag="${1:-$(git -C "$root" describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || echo 1.2.0)}"
 version="${tag#v}"
 if [[ ! "$version" =~ '^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$' ]]; then
   echo "release.sh: \"$tag\" is not a version like v1.0.0" >&2
