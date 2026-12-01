@@ -1,7 +1,10 @@
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
+import {PACKAGE_VERSION} from 'resource:///org/gnome/shell/misc/config.js';
 
 import {planSnap, sameRect} from './tiles.js';
+
+const SHELL_MAJOR = parseInt(PACKAGE_VERSION, 10);
 
 // Mutter adds this flag to a move with the window-move modifier held (META_GRAB_OP_WINDOW_FLAG_UNCONSTRAINED).
 const UNCONSTRAINED = 1024;
@@ -123,11 +126,15 @@ function snappable(window) {
         !window.minimized && window.allows_move();
 }
 
-// Fills the frame. A maximized or edge-tiled window is first set free. Some apps (terminals) move only
-// when the move comes before the resize.
+// Fills the frame. A maximized or edge-tiled window is first set free (GNOME 48 and older name the
+// directions to free). Some apps (terminals) move only when the move comes before the resize.
 function place(window, frame) {
-    if (window.maximizedHorizontally || window.maximizedVertically)
-        window.unmaximize();
+    if (window.maximizedHorizontally || window.maximizedVertically) {
+        if (SHELL_MAJOR >= 49)
+            window.unmaximize();
+        else
+            window.unmaximize(Meta.MaximizeFlags.BOTH);
+    }
     window.move_frame(true, frame.x, frame.y);
     window.move_resize_frame(true, frame.x, frame.y, frame.width, frame.height);
 }

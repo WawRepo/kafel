@@ -3,13 +3,13 @@
 # signed-in desktop: the test shell has its own D-Bus session, its own settings (dconf in a temporary
 # folder), its own Wayland socket and 2 virtual screens (1920 x 1080 and 1280 x 800).
 #
-# GNOME 50 runs in the VM itself. GNOME 42 runs in the Ubuntu 22.04 root (gnome/selftest/jammy-root.sh),
-# started by scripts/gnome.sh selftest42 through bwrap: own process list, no network. This script
-# picks the self-test extension for the GNOME Shell it finds.
+# GNOME 50 runs in the VM itself. GNOME 42 and 46 run in roots of Ubuntu 22.04 and 24.04
+# (gnome/selftest/ubuntu-root.sh), started by scripts/gnome.sh selftest42 or selftest46 through bwrap:
+# own process list, no network. This script picks the self-test extension for the GNOME Shell it finds.
 #
 # Usage: run.sh <mode> <output folder> <extension zip>
 #   mode: user (plain GNOME), ubuntu (with Ubuntu's own extensions: the dock, Tiling Assistant, ...) or,
-#         GNOME 42 only, ubuntu-x11 (Ubuntu's session on an X server with 1 screen, Xvfb)
+#         GNOME 48 and older, ubuntu-x11 (Ubuntu's session on an X server with 1 screen, Xvfb)
 #   the zip from gnome/pack.sh: the test installs it as a person would, with gnome-extensions install
 # Exit code: 0 when every check passed, 1 when one failed, 2 when the test did not finish.
 set -u
@@ -26,7 +26,7 @@ case "$mode" in
     ubuntu) desktop=ubuntu:GNOME; shell_mode=ubuntu; data_dirs=/usr/share/ubuntu:/usr/local/share/:/usr/share/:/var/lib/snapd/desktop ;;
     ubuntu-x11) desktop=ubuntu:GNOME; shell_mode=ubuntu; session=x11
                 data_dirs=/usr/share/ubuntu:/usr/local/share/:/usr/share/:/var/lib/snapd/desktop
-                [ "$shell_major" -lt 45 ] || { echo "run.sh: GNOME $shell_major has no X11 session" >&2; exit 2; } ;;
+                [ "$shell_major" -lt 49 ] || { echo "run.sh: GNOME $shell_major has no X11 session" >&2; exit 2; } ;;
     *) echo "run.sh: mode must be user, ubuntu or ubuntu-x11" >&2; exit 2 ;;
 esac
 
@@ -46,10 +46,11 @@ cp "$here/testwin.js" "$run/"
 # (ding@...) stops every other copy of its program, also the one of the signed-in desktop; the snap
 # prompt client (snapd-prompting@...) would register with snapd for the whole computer. Their ids
 # come from the mode file.
-# GNOME 42 (in the 22.04 root): the root is read-only, so the test's message bus cannot ask the VM's
-# AppArmor for its rules. The bus is the test's own, so it runs without them.
+# In a root of an older Ubuntu (gnome/selftest/ubuntu-root.sh): the root is read-only, so the test's
+# message bus cannot ask the VM's AppArmor for its rules. The bus is the test's own, so it runs
+# without them.
 bus=()
-if [ "$shell_major" -lt 45 ]; then
+if [ -f /etc/kafel-test-root ]; then
     cat > "$run/session.conf" <<'CONF'
 <!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
@@ -59,7 +60,7 @@ if [ "$shell_major" -lt 45 ]; then
 </busconfig>
 CONF
     bus=(--config-file="$run/session.conf")
-    # GNOME 42 also needs a system bus. The test gets an empty one of its own: no service of the VM
+    # GNOME Shell also needs a system bus. The test gets an empty one of its own: no service of the VM
     # (login, power, network) is reachable from the test shell.
     cat > "$run/system.conf" <<CONF
 <!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"

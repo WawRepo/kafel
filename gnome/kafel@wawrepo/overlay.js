@@ -1,9 +1,14 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
+import {PACKAGE_VERSION} from 'resource:///org/gnome/shell/misc/config.js';
 
 import {framesOf, insetRect, pixelText} from './tiles.js';
 
 const INSET = 8;
+// The person's accent colour came to GNOME's style sheets in GNOME 47 (-st-accent-color). Before
+// it, the lit part is GNOME's blue.
+const LIT_STYLE = parseInt(PACKAGE_VERSION, 10) < 47
+    ? 'border-color: #3584e4; background-color: rgba(53, 132, 228, 0.3);' : null;
 
 /**
  * The parts of one screen's usable area, drawn while a window is dragged: the part the window will
@@ -56,6 +61,7 @@ export class Overlay {
             const box = insetRect({x: frame.x - area.x, y: frame.y - area.y, width: frame.width, height: frame.height}, INSET);
             const part = new St.Widget({
                 style_class: lit ? 'kafel-tile kafel-tile-lit' : 'kafel-tile',
+                style: lit ? LIT_STYLE : null,
                 x: box.x,
                 y: box.y,
                 width: Math.max(0, box.width),

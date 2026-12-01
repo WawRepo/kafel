@@ -4,8 +4,12 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import {PACKAGE_VERSION} from 'resource:///org/gnome/shell/misc/config.js';
 
 import {LAYOUTS, Layout} from './tiles.js';
+
+// Before GNOME 47 (no -st-accent-color), the picked layout is GNOME's blue.
+const PICKED_STYLE = parseInt(PACKAGE_VERSION, 10) < 47 ? 'background-color: #3584e4; color: #ffffff;' : null;
 
 const LAYOUT_NAMES = {
     [Layout.QUARTERS]: '4 quarters',
@@ -90,6 +94,7 @@ class KafelScreenRow extends PopupMenu.PopupBaseMenuItem {
         const on = this.switch.state;
         for (const [choice, button] of this.buttons) {
             button.checked = choice === this._layout;
+            button.style = button.checked ? PICKED_STYLE : null;
             button.reactive = on;
             button.can_focus = on;
         }

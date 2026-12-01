@@ -10,7 +10,7 @@
 // screenshots go to $KAFEL_OUT. At the end it writes $KAFEL_OUT/done.
 'use strict';
 
-const {Clutter, Gio, GLib, Shell} = imports.gi;
+const {Clutter, Gio, GLib, Shell, St} = imports.gi;
 const Main = imports.ui.main;
 const {ExtensionState} = imports.misc.extensionUtils;
 
@@ -77,6 +77,7 @@ async function waitFor(what, test, ms = 10000) {
 const plain = r => ({x: r.x, y: r.y, width: r.width, height: r.height});
 const text = r => (r ? `${r.x},${r.y} ${r.width}x${r.height}` : 'none');
 const center = f => ({x: f.x + Math.floor(f.width / 2), y: f.y + Math.floor(f.height / 2)});
+const hex = c => `#${[c.red, c.green, c.blue].map(v => v.toString(16).padStart(2, '0')).join('')}`;
 
 class Pointer {
     constructor() {
@@ -269,7 +270,9 @@ class KafelSelfTest {
         }
         await sleep(200);
         const overlay = this._kafel.overlay;
+        const lit = overlay.actor.get_children().find(part => part.has_style_class_name('kafel-tile-lit'));
         const seen = {
+            litColor: lit ? lit.get_theme_node().get_border_color(St.Side.TOP) : null,
             began,
             target: overlay.target ? {...overlay.target} : null,
             visible: overlay.actor.visible,
@@ -298,6 +301,11 @@ class KafelSelfTest {
                     const shot = tile === tilesOf(layout).at(-1) ? `drag-${MODE}-${screen.index}-${layout}.png` : null;
                     const seen = await this._drag(center(want), {hold: shot ? () => screenshot(shot) : null});
                     check(seen.began, `drag ${name}: GNOME started a window move`);
+                    if (tile === tilesOf(layout)[0] && layout === LAYOUTS[0]) {
+                        const c = seen.litColor;
+                        check(c && c.alpha > 0 && !(c.red > 200 && c.green > 200 && c.blue > 200),
+                            `the lit part on screen #${screen.index} has a colour: ${c ? hex(c) : 'none'}`);
+                    }
                     check(seen.visible && seen.target?.layout === layout && seen.target?.tile === tile &&
                         seen.parts === tilesOf(layout).length && seen.belowWindow,
                     `overlay ${name}: ${seen.parts} parts, lit ${seen.target ? tileName(seen.target.tile) : 'none'}, ${seen.target ? pixelText(seen.target.pixels) : ''}`,

@@ -43,6 +43,7 @@ needs no permission. Take the zip for your Ubuntu (`gnome-shell --version` shows
 | Ubuntu    | GNOME | Zip                            |
 | --------- | ----- | ------------------------------ |
 | 26.04 LTS | 50    | `Kafel-gnome-<version>.zip`    |
+| 24.04 LTS | 46    | `Kafel-gnome-<version>.zip`    |
 | 22.04 LTS | 42    | `Kafel-gnome42-<version>.zip`  |
 
 1. Download the zip from the [Releases](../../releases) page.
@@ -70,7 +71,7 @@ Every push runs the tests and builds the app on GitHub (`.github/workflows/ci.ym
 page (`.github/workflows/release.yml`).
 
 The Ubuntu extension is in `gnome/`: plain JavaScript, nothing to build. `gnome/kafel@wawrepo/` is
-for GNOME 45 and newer; `gnome/gnome42/` is the same extension in GNOME 42's older module style, and
+for GNOME 46 and 50; `gnome/gnome42/` is the same extension in GNOME 42's older module style, and
 shares the layout math (`tiles.js`) with it.
 
 ```sh

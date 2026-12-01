@@ -11,9 +11,11 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
+import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {PACKAGE_VERSION} from 'resource:///org/gnome/shell/misc/config.js';
 
 Gio._promisify(Shell.Screenshot.prototype, 'screenshot');
 Gio._promisify(Shell.Screenshot.prototype, 'screenshot_area');
@@ -21,6 +23,9 @@ Gio._promisify(Shell.Screenshot.prototype, 'screenshot_area');
 const KAFEL = 'kafel@wawrepo';
 const OUT = GLib.getenv('KAFEL_OUT') ?? GLib.get_tmp_dir();
 const MODE = GLib.getenv('KAFEL_MODE') ?? 'user';
+// wayland: 2 virtual screens. x11 (GNOME 46): GNOME on an X server with 1 screen.
+const SESSION = GLib.getenv('KAFEL_SESSION') ?? 'wayland';
+const SCREENS = SESSION === 'x11' ? 1 : 2;
 const TITLE = 'Kafel test window';
 
 let failures = 0;
@@ -73,6 +78,7 @@ async function waitFor(what, test, ms = 10000) {
 
 const plain = r => ({x: r.x, y: r.y, width: r.width, height: r.height});
 const text = r => (r ? `${r.x},${r.y} ${r.width}x${r.height}` : 'none');
+const hex = c => `#${[c.red, c.green, c.blue].map(v => v.toString(16).padStart(2, '0')).join('')}`;
 
 class Pointer {
     constructor() {
@@ -157,7 +163,10 @@ export default class KafelSelfTest extends Extension {
         const screens = this._kafel.screens.list();
         line(`info mode ${MODE}; ${screens.length} screens: ${screens.map(s =>
             `#${s.index} ${s.name} ${s.detail} (id "${s.id}") at ${text(s.geometry)}, usable ${text(s.workArea)}`).join('; ')}`);
-        check(screens.length === 2, 'the test shell has 2 screens');
+        line(`info GNOME Shell ${PACKAGE_VERSION}, session ${SESSION}, Kafel ${ext.metadata['version-name']}`);
+        check(screens.length === SCREENS, `the test shell has ${SCREENS} screen${SCREENS > 1 ? 's' : ''}`);
+        check(screens.every(s => !s.id.startsWith('screen-')), 'every screen has its id from mutter',
+            screens.map(s => s.id).join(', '));
         this._screens = screens;
 
         this._win = await this._openWindow();
@@ -176,8 +185,12 @@ export default class KafelSelfTest extends Extension {
 
     async _openWindow() {
         const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
-        launcher.setenv('GDK_BACKEND', 'wayland', true);
-        launcher.setenv('WAYLAND_DISPLAY', 'kafel-test', true);
+        if (SESSION === 'x11') {
+            launcher.setenv('GDK_BACKEND', 'x11', true);
+        } else {
+            launcher.setenv('GDK_BACKEND', 'wayland', true);
+            launcher.setenv('WAYLAND_DISPLAY', 'kafel-test', true);
+        }
         this._child = launcher.spawnv(['gjs', '-m', GLib.getenv('KAFEL_TESTWIN')]);
         const win = await waitFor('the test window', () => global.get_window_actors()
             .map(actor => actor.meta_window).find(w => w.get_title() === TITLE));
@@ -242,7 +255,9 @@ export default class KafelSelfTest extends Extension {
         }
         await sleep(200);
         const overlay = this._kafel.overlay;
+        const lit = overlay.actor.get_children().find(part => part.has_style_class_name('kafel-tile-lit'));
         const seen = {
+            litColor: lit ? lit.get_theme_node().get_border_color(St.Side.TOP) : null,
             began,
             target: overlay.target ? {...overlay.target} : null,
             visible: overlay.actor.visible,
@@ -276,6 +291,11 @@ export default class KafelSelfTest extends Extension {
                     const shot = tile === tilesOf(layout).at(-1) ? `drag-${MODE}-${screen.index}-${layout}.png` : null;
                     const seen = await this._drag(to, {hold: shot ? () => screenshot(shot) : null});
                     check(seen.began, `drag ${name}: GNOME started a window move`);
+                    if (tile === tilesOf(layout)[0] && layout === LAYOUTS[0]) {
+                        const c = seen.litColor;
+                        check(c && c.alpha > 0 && !(c.red > 200 && c.green > 200 && c.blue > 200),
+                            `the lit part on screen #${screen.index} has a colour: ${c ? hex(c) : 'none'}`);
+                    }
                     check(seen.visible && seen.target?.layout === layout && seen.target?.tile === tile &&
                         seen.parts === tilesOf(layout).length && seen.belowWindow,
                     `overlay ${name}: ${seen.parts} parts, lit ${seen.target ? tileName(seen.target.tile) : 'none'}, ${seen.target ? pixelText(seen.target.pixels) : ''}`,
@@ -316,11 +336,19 @@ export default class KafelSelfTest extends Extension {
         check(!seen.visible && !seen.target && !sameRect(got, want),
             `a screen that is off: no overlay, no snap (${text(got)})`, `overlay ${seen.visible}`);
         // The other screen still works.
-        const wantOther = frameOf(this._area(other), 'topRight');
-        await this._drag({x: wantOther.x + Math.floor(wantOther.width / 2), y: wantOther.y + Math.floor(wantOther.height / 2)});
-        check(sameRect(plain(this._win.get_frame_rect()), wantOther), 'the other screen still snaps', text(this._win.get_frame_rect()));
+        if (other) {
+            const wantOther = frameOf(this._area(other), 'topRight');
+            await this._drag({x: wantOther.x + Math.floor(wantOther.width / 2), y: wantOther.y + Math.floor(wantOther.height / 2)});
+            check(sameRect(plain(this._win.get_frame_rect()), wantOther), 'the other screen still snaps', text(this._win.get_frame_rect()));
+        }
         this._gsettings.set_strv('screens-off', []);
         await sleep(100);
+        if (!other) {
+            const again = frameOf(this._area(screen), 'topRight');
+            await this._drag({x: again.x + Math.floor(again.width / 2), y: again.y + Math.floor(again.height / 2)});
+            check(sameRect(plain(this._win.get_frame_rect()), again), 'the screen snaps again when it is on',
+                text(this._win.get_frame_rect()));
+        }
     }
 
     // GNOME's own edge tiling (or Ubuntu's Tiling Assistant) also acts on drops at a screen edge:
@@ -357,7 +385,7 @@ export default class KafelSelfTest extends Extension {
 
     async _newDragStopsChecks() {
         const {frameOf, sameRect} = this._tiles;
-        const [screen, other] = this._screens;
+        const [screen, other = screen] = this._screens;
         const first = frameOf(this._area(screen), 'topRight');
         const second = frameOf(this._area(other), 'bottomLeft');
         await this._drag({x: first.x + 50, y: first.y + 50}, {settle: 80});
@@ -381,7 +409,7 @@ export default class KafelSelfTest extends Extension {
             indicator.rows.every((row, i) => row.label.text.includes(this._screens[i].detail) && row.isOn && row.layout === 'quarters'),
         `the menu has one row per screen: ${indicator.rows.map(r => `"${r.label.text}"`).join(', ')}`);
 
-        const row = indicator.rows[1];
+        const row = indicator.rows[indicator.rows.length - 1];
         await p.clickActor(row.buttons.get('halves'));
         const layouts = () => this._gsettings.get_value('screen-layouts').deepUnpack();
         check(layouts()[row.screenId] === 'halves' && row.layout === 'halves' && row.isOn && indicator.menu.isOpen,

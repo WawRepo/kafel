@@ -1,6 +1,6 @@
 {
   "uuid": "kafel-selftest@wawrepo",
   "name": "Kafel self-test",
-  "description": "Test only, never shipped. Drives Kafel in a headless GNOME Shell started by gnome/selftest/run.sh.",
-  "shell-version": ["50"]
+  "description": "Test only, never shipped. Drives Kafel in a headless GNOME Shell (46 or 50) started by gnome/selftest/run.sh.",
+  "shell-version": ["46", "50"]
 }

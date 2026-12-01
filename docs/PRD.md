@@ -85,12 +85,13 @@ rules as above. What differs:
 - **Settings:** GNOME's settings store (GSettings, `org.gnome.shell.extensions.kafel`): the screens
   that are off and the screens set to 2 halves. Kafel names a screen by its maker, model and serial
   number, so the settings follow the screen to another port.
-- **Platform:** GNOME Shell 50 (Ubuntu 26.04 LTS), and GNOME Shell 42 (Ubuntu 22.04 LTS, the owner's
-  PC; the owner's answer "A" on 2026-12-01). GNOME 45 changed how extensions load, so
+- **Platform:** GNOME Shell 50 (Ubuntu 26.04 LTS), GNOME Shell 46 (Ubuntu 24.04 LTS, the same zip),
+  and GNOME Shell 42 (Ubuntu 22.04 LTS, the owner's PC; the owner's answer "A" on 2026-12-01). GNOME
+  45 changed how extensions load, so
   GNOME 42 gets its own copy of the extension (`gnome/gnome42/`) with the same behaviour; the layout
   math (`tiles.js`) is shared. On 22.04 Kafel works in the Wayland and the X11 session. Other GNOME
   versions get support only after a test on them.
-- **Download:** `Kafel-gnome-<version>.zip` (GNOME 50) and `Kafel-gnome42-<version>.zip` (GNOME 42) on
+- **Download:** `Kafel-gnome-<version>.zip` (GNOME 46 and 50) and `Kafel-gnome42-<version>.zip` (GNOME 42) on
   the Releases page, installed with `gnome-extensions install`. extensions.gnome.org only on the
   owner's word.
 
@@ -109,8 +110,8 @@ in the Extensions app.
 
 - macOS 14 or newer, Apple Silicon and Intel: the release is one universal app. Native Swift and
   AppKit.
-- Ubuntu 26.04 LTS (GNOME Shell 50) and Ubuntu 22.04 LTS (GNOME Shell 42): a GNOME Shell extension in
-  JavaScript (see "Ubuntu (GNOME)").
+- Ubuntu 26.04 LTS (GNOME Shell 50), 24.04 LTS (GNOME Shell 46) and 22.04 LTS (GNOME Shell 42): a
+  GNOME Shell extension in JavaScript (see "Ubuntu (GNOME)").
 - No network, no telemetry, no account.
 - License MIT. Public on GitHub, with a disk image on the Releases page. The release is signed ad hoc
   (not notarized); `scripts/release.sh` can sign and notarize with a Developer ID certificate.
