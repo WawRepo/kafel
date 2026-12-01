@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.kafel" path="/org/gnome/shell/extensions/kafel/">
+    <key name="screens-off" type="as">
+      <default>[]</default>
+      <summary>Screens where Kafel is off</summary>
+      <description>Screen ids (maker, model and serial number). Kafel draws nothing and snaps nothing on these screens.</description>
+    </key>
+    <key name="screen-layouts" type="a{ss}">
+      <default>{}</default>
+      <summary>Screens that split into 2 halves</summary>
+      <description>Screen id to layout name ("halves"). A screen that is not listed splits into 4 quarters.</description>
+    </key>
+  </schema>
+</schemalist>

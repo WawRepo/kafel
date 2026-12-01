@@ -68,16 +68,44 @@ The author, on a laptop with a 4K screen attached. Then anyone who wants a tiny,
 - No launch at login (the person adds Kafel in System Settings > General > Login Items by hand).
 - No Dock icon and no app window.
 
+## Ubuntu (GNOME)
+
+The owner's wish, 2026-12-01: "you make kafet for ubuntu?". The same app for Ubuntu, with the same
+rules as above. What differs:
+
+- **A GNOME Shell extension, not an app.** Ubuntu's desktop is GNOME on Wayland. There, an app cannot
+  see or move other apps' windows; only GNOME Shell can. So Kafel for Ubuntu is a GNOME Shell
+  extension: JavaScript that GNOME Shell runs. No Accessibility permission is needed.
+- **The top bar button** (four tiles) takes the place of the menu bar icon. Its menu has the same rows:
+  the screen's name and pixels, the 4/2 picker and the on/off switch. There is no Quit: turn Kafel
+  off in the Extensions app.
+- **Drag:** GNOME Shell reports each window move made with the mouse. A press that does not move the
+  window is not a drag. Moves with the keyboard are left alone.
+- **Usable area:** below the top bar and beside the dock, as GNOME gives it.
+- **Settings:** GNOME's settings store (GSettings, `org.gnome.shell.extensions.kafel`): the screens
+  that are off and the screens set to 2 halves. Kafel names a screen by its maker, model and serial
+  number, so the settings follow the screen to another port.
+- **Platform:** GNOME Shell 50 (Ubuntu 26.04 LTS). Other GNOME versions get support only after a test
+  on them.
+- **Download:** `Kafel-gnome-<version>.zip` on the Releases page, installed with
+  `gnome-extensions install`. extensions.gnome.org only on the owner's word.
+
 ## Known overlap
 
 macOS 15 and newer can tile a window dragged to a screen edge ("Drag windows to screen edges to tile",
 System Settings > Desktop & Dock > Windows). Both act on the same drop. Kafel snaps again after macOS,
 so Kafel wins, also over the 1 pt gap of a macOS tile; if the two fight, turn the macOS setting off.
 
+GNOME also tiles a window dropped at a screen edge (a half at the left or right edge, the whole screen
+at the top edge), and Ubuntu's Tiling Assistant does the same and more. Kafel looks again after the
+drop and puts the window back in its part, so Kafel wins. If the two fight, turn Tiling Assistant off
+in the Extensions app.
+
 ## Platform
 
 - macOS 14 or newer, Apple Silicon and Intel: the release is one universal app. Native Swift and
   AppKit.
+- Ubuntu 26.04 LTS (GNOME Shell 50): a GNOME Shell extension in JavaScript (see "Ubuntu (GNOME)").
 - No network, no telemetry, no account.
 - License MIT. Public on GitHub, with a disk image on the Releases page. The release is signed ad hoc
   (not notarized); `scripts/release.sh` can sign and notarize with a Developer ID certificate.
@@ -90,3 +118,5 @@ so Kafel wins, also over the 1 pt gap of a macOS tile; if the two fight, turn th
 3. **Daily use test:** grant Accessibility, test on the 4K screen and the laptop screen. Fix what
    comes up.
 4. **Public release:** GitHub repo, MIT license, logo and app icon, a disk image.
+5. **Ubuntu:** the GNOME Shell extension, its unit tests and self-test in the Ubuntu test computer,
+   the zip on the Releases page.

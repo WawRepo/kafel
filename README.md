@@ -2,8 +2,8 @@
 
 # Kafel
 
-A very small macOS menu bar app that splits each screen into 4 equal quarters, or into 2 halves:
-top and bottom.
+A very small window splitter for macOS (a menu bar app) and Ubuntu (a GNOME Shell extension). It
+splits each screen into 4 equal quarters, or into 2 halves: top and bottom.
 
 Drag any window. Kafel draws the parts of the screen under the pointer and lights the one the window
 will fill. Drop it, and the window fills that part. A 4K screen gives 4 Full HD quarters.
@@ -34,6 +34,21 @@ No settings window, no keyboard shortcuts, no other layouts. For more, use
 
 To start Kafel at login, add it in System Settings > General > Login Items.
 
+## Install on Ubuntu
+
+Kafel for Ubuntu is a GNOME Shell extension for GNOME 50 (Ubuntu 26.04 LTS). It does the same: drag a
+window, see the parts, drop it. The top bar button (four tiles) has the same menu: a layout picker and
+an on/off switch per screen. It needs no permission.
+
+1. Download `Kafel-gnome-<version>.zip` from the [Releases](../../releases) page.
+2. Install it: `gnome-extensions install --force Kafel-gnome-<version>.zip`
+3. Log out and log in again (GNOME on Wayland loads new extensions only at login).
+4. Turn it on: `gnome-extensions enable kafel@wawrepo`, or in the Extensions app.
+
+GNOME and Ubuntu's Tiling Assistant also tile a window dropped at a screen edge. Kafel puts the window
+back in its part right after them. If the two get in each other's way, turn Ubuntu Tiling Assistant
+off in the Extensions app.
+
 ## Build from source
 
 Needs macOS 14 or newer and Swift 6 (Xcode or the command line tools).
@@ -48,6 +63,17 @@ scripts/release.sh v1.0.0                  # the disk image, in ~/Library/Caches
 Every push runs the tests and builds the app on GitHub (`.github/workflows/ci.yml`). A version tag
 (`git tag v1.0.1 && git push origin v1.0.1`) builds the disk image and publishes it on the Releases
 page (`.github/workflows/release.yml`).
+
+The Ubuntu extension is in `gnome/`: plain JavaScript, nothing to build.
+
+```sh
+gjs -m gnome/tests/tiles-test.js           # unit tests (on Ubuntu)
+gnome/pack.sh 1.2.0 dist                   # the extension zip
+gnome/selftest/run.sh user out dist/Kafel-gnome-1.2.0.zip   # self-test in a hidden GNOME Shell
+```
+
+The self-test starts its own headless GNOME Shell with 2 virtual screens, so it never touches your
+desktop. It drags a test window to every part of both layouts on both screens and clicks the menu.
 
 `build-app.sh` builds for your Mac's CPU. The release is one universal app (Apple Silicon and
 Intel); `KAFEL_ARCHS="arm64 x86_64"` does the same for any build. `build-app.sh` signs with your
@@ -69,8 +95,8 @@ way, turn off "Drag windows to screen edges to tile" in System Settings > Deskto
 ## Privacy
 
 Kafel makes no network connections and collects nothing. It saves 2 settings: the screens you
-switched off, and the screens you set to 2 halves. It never reads window titles or what is inside a
-window.
+switched off, and the screens you set to 2 halves (on Ubuntu, in GSettings under
+`org.gnome.shell.extensions.kafel`). It never reads window titles or what is inside a window.
 
 For troubleshooting, Kafel writes one debug line per window drag to the macOS log. macOS keeps these
 lines only while someone watches the log live:

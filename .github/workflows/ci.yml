@@ -1,6 +1,7 @@
 name: CI
 
-# Every push to main and every pull request: the unit tests, then the app build.
+# Every push to main and every pull request: the unit tests, then the app build; and for the Ubuntu
+# extension (gnome/), its unit tests and its zip.
 on:
   push:
     branches: [main]
@@ -33,3 +34,14 @@ jobs:
         run: scripts/build-app.sh
       - name: Build the release app (no self-tests)
         run: KAFEL_RELEASE=1 KAFEL_SIGN_IDENTITY=- KAFEL_DIST="$RUNNER_TEMP/release" scripts/build-app.sh
+
+  gnome:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Install gjs, zip and the schema compiler
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gjs libglib2.0-bin zip
+      - name: Unit tests
+        run: gjs -m gnome/tests/tiles-test.js
+      - name: Pack the extension zip
+        run: gnome/pack.sh 0.0.0 "$RUNNER_TEMP/gnome"
