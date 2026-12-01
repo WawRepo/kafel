@@ -191,6 +191,17 @@ export default class KafelSelfTest extends Extension {
         return win;
     }
 
+    // The screen's usable area now, read from mutter. Ubuntu's dock can change it while the test runs,
+    // and Kafel splits the area of the moment of the drop.
+    _area(screen) {
+        const area = plain(global.workspace_manager.get_active_workspace().get_work_area_for_monitor(screen.index));
+        if (!this._tiles.sameRect(area, screen.workArea) && !this._areaNoted?.has(screen.index)) {
+            (this._areaNoted ??= new Set()).add(screen.index);
+            line(`info screen #${screen.index}: the usable area changed from ${text(screen.workArea)} to ${text(area)}`);
+        }
+        return area;
+    }
+
     _setLayouts(layouts) {
         this._gsettings.set_value('screen-layouts', new GLib.Variant('a{ss}', layouts));
     }
@@ -259,7 +270,7 @@ export default class KafelSelfTest extends Extension {
                 this._setLayouts(layout === 'quarters' ? {} : {[screen.id]: layout});
                 await sleep(100);
                 for (const tile of tilesOf(layout)) {
-                    const want = frameOf(screen.workArea, tile);
+                    const want = frameOf(this._area(screen), tile);
                     const to = {x: want.x + Math.floor(want.width / 2), y: want.y + Math.floor(want.height / 2)};
                     const name = `screen #${screen.index} ${layout} ${tileName(tile)}`;
                     const shot = tile === tilesOf(layout).at(-1) ? `drag-${MODE}-${screen.index}-${layout}.png` : null;
@@ -270,7 +281,8 @@ export default class KafelSelfTest extends Extension {
                     `overlay ${name}: ${seen.parts} parts, lit ${seen.target ? tileName(seen.target.tile) : 'none'}, ${seen.target ? pixelText(seen.target.pixels) : ''}`,
                     `visible ${seen.visible}, layout ${seen.target?.layout}, under the window ${seen.belowWindow}`);
                     const got = plain(this._win.get_frame_rect());
-                    check(sameRect(got, want), `snap ${name}: ${text(got)}`, `want ${text(want)}`);
+                    const now = frameOf(this._area(screen), tile);
+                    check(sameRect(got, now), `snap ${name}: ${text(got)}`, `want ${text(now)}`);
                 }
             }
         }
@@ -297,14 +309,14 @@ export default class KafelSelfTest extends Extension {
         const [screen, other] = this._screens;
         this._gsettings.set_strv('screens-off', [screen.id]);
         await sleep(100);
-        const want = frameOf(screen.workArea, 'bottomLeft');
+        const want = frameOf(this._area(screen), 'bottomLeft');
         const to = {x: want.x + Math.floor(want.width / 2), y: want.y + Math.floor(want.height / 2)};
         const seen = await this._drag(to);
         const got = plain(this._win.get_frame_rect());
         check(!seen.visible && !seen.target && !sameRect(got, want),
             `a screen that is off: no overlay, no snap (${text(got)})`, `overlay ${seen.visible}`);
         // The other screen still works.
-        const wantOther = frameOf(other.workArea, 'topRight');
+        const wantOther = frameOf(this._area(other), 'topRight');
         await this._drag({x: wantOther.x + Math.floor(wantOther.width / 2), y: wantOther.y + Math.floor(wantOther.height / 2)});
         check(sameRect(plain(this._win.get_frame_rect()), wantOther), 'the other screen still snaps', text(this._win.get_frame_rect()));
         this._gsettings.set_strv('screens-off', []);
@@ -323,7 +335,7 @@ export default class KafelSelfTest extends Extension {
             {name: 'right edge', to: {x: g.x + g.width - 1, y: g.y + Math.floor(g.height / 3)}, tile: 'topRight'},
         ];
         for (const c of cases) {
-            const want = frameOf(screen.workArea, c.tile);
+            const want = frameOf(this._area(screen), c.tile);
             await this._drag(c.to, {settle: 1800});
             const got = plain(this._win.get_frame_rect());
             check(sameRect(got, want) && !this._win.maximizedHorizontally && !this._win.maximizedVertically,
@@ -335,7 +347,7 @@ export default class KafelSelfTest extends Extension {
     async _movedAway() {
         const {frameOf, sameRect} = this._tiles;
         const [screen] = this._screens;
-        const want = frameOf(screen.workArea, 'bottomRight');
+        const want = frameOf(this._area(screen), 'bottomRight');
         await this._drag({x: want.x + 100, y: want.y + 100}, {settle: 100});
         this._win.move_frame(true, want.x + 37, want.y + 23);
         await sleep(1300);
@@ -346,8 +358,8 @@ export default class KafelSelfTest extends Extension {
     async _newDragStopsChecks() {
         const {frameOf, sameRect} = this._tiles;
         const [screen, other] = this._screens;
-        const first = frameOf(screen.workArea, 'topRight');
-        const second = frameOf(other.workArea, 'bottomLeft');
+        const first = frameOf(this._area(screen), 'topRight');
+        const second = frameOf(this._area(other), 'bottomLeft');
         await this._drag({x: first.x + 50, y: first.y + 50}, {settle: 80});
         await this._drag({x: second.x + 50, y: second.y + 50}, {settle: 2000});
         const got = plain(this._win.get_frame_rect());
@@ -415,7 +427,7 @@ export default class KafelSelfTest extends Extension {
         this._kafel = ext.stateObj;
         const {frameOf, sameRect} = this._tiles;
         const [screen] = this._screens;
-        const want = frameOf(screen.workArea, 'topLeft');
+        const want = frameOf(this._area(screen), 'topLeft');
         await this._drag({x: want.x + 60, y: want.y + 60});
         check(ext.state === ExtensionState.ACTIVE && sameRect(plain(this._win.get_frame_rect()), want),
             'after Kafel is turned on again, a drag snaps', text(this._win.get_frame_rect()));

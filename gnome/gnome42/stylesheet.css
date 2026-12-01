@@ -1,0 +1,45 @@
+/* GNOME 42 has no accent colour in its style sheets (-st-accent-color came in GNOME 47), so the lit
+   part and the picked layout use GNOME's blue. */
+
+/* The overlay: the parts of the screen while a window is dragged. */
+.kafel-tile {
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  background-color: rgba(0, 0, 0, 0.10);
+  box-shadow: 0 0 3px 1px rgba(0, 0, 0, 0.30);
+}
+
+.kafel-tile.kafel-tile-lit {
+  border: 3px solid #3584e4;
+  background-color: rgba(53, 132, 228, 0.30);
+}
+
+.kafel-size {
+  color: #ffffff;
+  font-weight: 600;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+
+/* The menu. */
+.kafel-header {
+  font-weight: bold;
+}
+
+.kafel-picker {
+  margin: 0 10px 0 20px;
+  spacing: 2px;
+}
+
+.kafel-picker-button {
+  padding: 3px 7px;
+  border-radius: 6px;
+}
+
+.kafel-picker-button:hover {
+  background-color: rgba(127, 127, 127, 0.25);
+}
+
+.kafel-picker-button:checked {
+  background-color: #3584e4;
+  color: #ffffff;
+}

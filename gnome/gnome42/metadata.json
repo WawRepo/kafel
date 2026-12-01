@@ -1,0 +1,9 @@
+{
+  "uuid": "kafel@wawrepo",
+  "name": "Kafel",
+  "description": "A tiny window splitter. Each screen splits into 4 quarters, or 2 halves (top and bottom). Drag a window: Kafel draws the parts of the screen and lights the one under the pointer. Drop it: the window fills that part. The top bar menu has a 4/2 picker and an on/off switch per screen.",
+  "shell-version": ["42"],
+  "url": "https://github.com/WawRepo/kafel",
+  "settings-schema": "org.gnome.shell.extensions.kafel",
+  "version-name": "1.3.0"
+}

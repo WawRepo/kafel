@@ -36,13 +36,18 @@ To start Kafel at login, add it in System Settings > General > Login Items.
 
 ## Install on Ubuntu
 
-Kafel for Ubuntu is a GNOME Shell extension for GNOME 50 (Ubuntu 26.04 LTS). It does the same: drag a
-window, see the parts, drop it. The top bar button (four tiles) has the same menu: a layout picker and
-an on/off switch per screen. It needs no permission.
+Kafel for Ubuntu is a GNOME Shell extension. It does the same: drag a window, see the parts, drop it.
+The top bar button (four tiles) has the same menu: a layout picker and an on/off switch per screen. It
+needs no permission. Take the zip for your Ubuntu (`gnome-shell --version` shows your GNOME):
 
-1. Download `Kafel-gnome-<version>.zip` from the [Releases](../../releases) page.
-2. Install it: `gnome-extensions install --force Kafel-gnome-<version>.zip`
-3. Log out and log in again (GNOME on Wayland loads new extensions only at login).
+| Ubuntu    | GNOME | Zip                            |
+| --------- | ----- | ------------------------------ |
+| 26.04 LTS | 50    | `Kafel-gnome-<version>.zip`    |
+| 22.04 LTS | 42    | `Kafel-gnome42-<version>.zip`  |
+
+1. Download the zip from the [Releases](../../releases) page.
+2. Install it: `gnome-extensions install --force Kafel-gnome42-<version>.zip` (or the other zip)
+3. Log out and log in again (GNOME loads a new extension only at login).
 4. Turn it on: `gnome-extensions enable kafel@wawrepo`, or in the Extensions app.
 
 GNOME and Ubuntu's Tiling Assistant also tile a window dropped at a screen edge. Kafel puts the window
@@ -64,12 +69,15 @@ Every push runs the tests and builds the app on GitHub (`.github/workflows/ci.ym
 (`git tag v1.0.1 && git push origin v1.0.1`) builds the disk image and publishes it on the Releases
 page (`.github/workflows/release.yml`).
 
-The Ubuntu extension is in `gnome/`: plain JavaScript, nothing to build.
+The Ubuntu extension is in `gnome/`: plain JavaScript, nothing to build. `gnome/kafel@wawrepo/` is
+for GNOME 45 and newer; `gnome/gnome42/` is the same extension in GNOME 42's older module style, and
+shares the layout math (`tiles.js`) with it.
 
 ```sh
-gjs -m gnome/tests/tiles-test.js           # unit tests (on Ubuntu)
-gnome/pack.sh 1.2.0 dist                   # the extension zip
-gnome/selftest/run.sh user out dist/Kafel-gnome-1.2.0.zip   # self-test in a hidden GNOME Shell
+gnome/tests/run.sh                         # unit tests, both module styles (on Ubuntu)
+gnome/pack.sh 1.3.0 dist 50                # the zip for GNOME 50
+gnome/pack.sh 1.3.0 dist 42                # the zip for GNOME 42
+gnome/selftest/run.sh user out dist/Kafel-gnome-1.3.0.zip   # self-test in a hidden GNOME Shell
 ```
 
 The self-test starts its own headless GNOME Shell with 2 virtual screens, so it never touches your

@@ -1,7 +1,7 @@
 name: CI
 
 # Every push to main and every pull request: the unit tests, then the app build; and for the Ubuntu
-# extension (gnome/), its unit tests and its zip.
+# extension (gnome/), its unit tests and its zips (GNOME 50 and GNOME 42).
 on:
   push:
     branches: [main]
@@ -41,7 +41,9 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Install gjs, zip and the schema compiler
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gjs libglib2.0-bin zip unzip
-      - name: Unit tests
-        run: gjs -m gnome/tests/tiles-test.js
-      - name: Pack the extension zip
-        run: gnome/pack.sh 0.0.0 "$RUNNER_TEMP/gnome"
+      - name: Unit tests (GNOME 45+ and GNOME 42 module styles)
+        run: gnome/tests/run.sh
+      - name: Pack the extension zips (GNOME 50 and GNOME 42)
+        run: |
+          gnome/pack.sh 0.0.0 "$RUNNER_TEMP/gnome" 50
+          gnome/pack.sh 0.0.0 "$RUNNER_TEMP/gnome" 42
