@@ -5,5 +5,5 @@
   "shell-version": ["46", "50"],
   "url": "https://github.com/WawRepo/kafel",
   "settings-schema": "org.gnome.shell.extensions.kafel",
-  "version-name": "1.2.0"
+  "version-name": "1.3.0"
 }
