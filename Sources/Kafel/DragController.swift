@@ -3,8 +3,8 @@ import ApplicationServices
 import KafelCore
 import os
 
-/// Watches the mouse in all apps. When a window moves with the pointer, it shows the 4 quarters of
-/// the screen under the pointer; on mouse up it snaps the window to the lit quarter.
+/// Watches the mouse in all apps. When a window moves with the pointer, it shows the parts of the
+/// screen under the pointer (its layout); on mouse up it snaps the window to the lit part.
 ///
 /// Watching mouse events in other apps needs no permission. Reading and moving their windows needs
 /// the Accessibility permission; without it nothing happens.
@@ -21,6 +21,7 @@ final class DragController {
     private var monitor: Any?
     private let overlay = Overlay()
     private let isOn: (String) -> Bool
+    private let layout: (String) -> Layout
     private var note = Note()
     /// Counts presses, so a re-snap after a drop gives way to the next press.
     private var presses = 0
@@ -31,8 +32,9 @@ final class DragController {
     /// For the self-test: where the last drop snapped to.
     private(set) var lastSnap: SnapTarget?
 
-    init(isOn: @escaping (String) -> Bool) {
+    init(isOn: @escaping (String) -> Bool, layout: @escaping (String) -> Layout = { _ in .quarters }) {
         self.isOn = isOn
+        self.layout = layout
     }
 
     func start() {
@@ -122,11 +124,11 @@ final class DragController {
         overlay.hide()
         let result: String
         if snap, let window {
-            if let target = SnapPlanner.target(pointer: pointer, screens: screens, isOn: isOn) {
+            if let target = SnapPlanner.target(pointer: pointer, screens: screens, isOn: isOn, layout: layout) {
                 let press = presses
                 WindowAX.snap(window, to: target.axFrame) { [weak self] in self?.presses == press }
                 lastSnap = target
-                result = "snap to screen \(target.screenIndex) \(target.quarter.name)"
+                result = "snap to screen \(target.screenIndex) \(target.tile.name)"
             } else {
                 result = "no snap: Kafel is off for this screen"
             }
@@ -159,7 +161,7 @@ final class DragController {
     }
 
     private func updateOverlay(_ pointer: CGPoint) {
-        if let target = SnapPlanner.target(pointer: pointer, screens: screens, isOn: isOn) {
+        if let target = SnapPlanner.target(pointer: pointer, screens: screens, isOn: isOn, layout: layout) {
             overlay.show(target)
         } else {
             overlay.hide()

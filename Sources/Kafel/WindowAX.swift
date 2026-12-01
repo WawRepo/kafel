@@ -100,7 +100,7 @@ enum WindowAX {
 
     /// Snaps the window, then checks 3 times and snaps again if something moved it away (macOS's own
     /// edge tiling also acts on drop, and some apps settle their frame late). The check is exact:
-    /// macOS's tile can sit just 1 pt inside the quarter. `stillWanted` says no when the person has
+    /// macOS's tile can sit just 1 pt inside the part. `stillWanted` says no when the person has
     /// pressed the mouse again since: then a new drag or resize wins.
     static func snap(_ window: AXUIElement, to frame: CGRect, stillWanted: @escaping () -> Bool = { true }) {
         setFrame(window, frame)

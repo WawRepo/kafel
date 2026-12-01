@@ -1,7 +1,9 @@
 import AppKit
 import ApplicationServices
+import KafelCore
 
-/// The menu bar item: one on/off switch per attached screen, the Accessibility state, Quit.
+/// The menu bar item: per attached screen a layout picker and an on/off switch, the Accessibility
+/// state, Quit.
 final class StatusMenu: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
@@ -35,7 +37,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             let id = ScreenReader.id(of: screen)
             let entry = NSMenuItem()
             entry.view = SwitchRow(title: screen.localizedName, detail: ScreenReader.pixelText(of: screen),
-                                   isOn: settings.switches.isOn(id)) { [settings] on in settings.set(id, on: on) }
+                                   isOn: settings.switches.isOn(id), layout: settings.layouts.layout(of: id),
+                                   onChange: { [settings] on in settings.set(id, on: on) },
+                                   onLayout: { [settings] layout in settings.set(id, layout: layout) })
             menu.addItem(entry)
         }
         menu.addItem(.separator())

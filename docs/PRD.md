@@ -1,7 +1,8 @@
 # Kafel — product requirements
 
-Kafel (Polish for "tile") splits each screen into 4 equal quarters. Drag a window, see the quarters,
-drop it, and the window fills the quarter under the pointer. A 4K screen gives 4 HD quarters.
+Kafel (Polish for "tile") splits each screen into 4 equal quarters, or into 2 halves (top and
+bottom). Drag a window, see the parts, drop it, and the window fills the part under the pointer. A 4K
+screen gives 4 HD quarters.
 
 Rectangle (free, MIT) and Rectangle Pro (paid) do this and much more. Kafel does only this.
 
@@ -13,23 +14,26 @@ The author, on a laptop with a 4K screen attached. Then anyone who wants a tiny,
 
 ### Split
 
-- Each screen splits into 4 equal quarters: top left, top right, bottom left, bottom right.
+- Each screen has one of 2 layouts. The person picks it per screen in the menu.
+  - **4 quarters** (the default): top left, top right, bottom left, bottom right.
+  - **2 halves**, one above the other: top and bottom, each the full width of the screen. (The
+    author's wish, 2026-12-01.)
 - Kafel splits the screen's **usable area**: below the menu bar and beside the Dock. Windows never
   hide under the menu bar or the Dock. (The author's choice, 2026-11-29.)
   - A 4K screen at 1x (3840 × 2160) with a 30 pt menu bar gives quarters of 1920 × 1065 pixels.
   - A 4K screen at "looks like 1920 × 1080" (2x, Retina) gives quarters of 960 × 527 points, which is
     1920 × 1054 pixels.
-- When a side has an odd length, the right column and the top row get the extra point. The quarters
-  always cover the area with no gap and no overlap.
+- When a side has an odd length, the right column and the top row get the extra point. The parts
+  always cover the area with no gap and no overlap. The top half is as high as a top quarter.
 
 ### Drag and drop
 
 - Kafel watches the mouse. When the person presses on a window and the window moves with the pointer,
   it is a window drag. Selecting text, dragging a file and resizing a window are not.
-- While a window drag lasts, Kafel draws the 4 quarters on the screen under the pointer and lights
-  the quarter the window will fill. The lit quarter shows its size in pixels. When the pointer goes
+- While a window drag lasts, Kafel draws the parts of the screen under the pointer (its layout) and
+  lights the part the window will fill. The lit part shows its size in pixels. When the pointer goes
   to another screen, the drawing goes with it.
-- On drop, Kafel moves and resizes the window to fill the lit quarter. If the app or macOS moves the
+- On drop, Kafel moves and resizes the window to fill the lit part. If the app or macOS moves the
   window away right after, Kafel snaps it back once.
 - Kafel works on standard app windows. It leaves full-screen windows, minimized windows, dialogs,
   panels and its own windows alone.
@@ -42,9 +46,13 @@ The author, on a laptop with a 4K screen attached. Then anyone who wants a tiny,
   by the screen and its pixels, for example "4K Display  3840 × 2160". On by default.
 - A click on a switch (or its row) flips it and the menu stays open, so the person can flip several.
   A click outside the menu closes it. (The author's wish, 2026-11-30.)
+- Next to each switch, a small picker with 2 icons sets that screen's layout: 4 quarters or 2 halves.
+  It keeps the menu open too. It is per screen because the switch is per screen, and screens differ
+  in size. While a screen is off, its picker is dimmed. (The author's wish, 2026-12-01: "close to
+  toggle".)
 - When a screen is off, Kafel draws nothing there and snaps nothing there.
-- Kafel remembers each screen's switch by the display's UUID, across restarts and when the screen is
-  plugged in again.
+- Kafel remembers each screen's switch and layout by the display's UUID, across restarts and when the
+  screen is plugged in again.
 - The menu also shows whether Kafel has the Accessibility permission, and has Quit.
 
 ### Accessibility permission
@@ -55,7 +63,8 @@ The author, on a laptop with a 4K screen attached. Then anyone who wants a tiny,
 
 ### Not in version 1
 
-- No settings window, no keyboard shortcuts, no other layouts (halves, thirds, custom grids).
+- No settings window, no keyboard shortcuts, no other layouts (left and right halves, thirds, custom
+  grids).
 - No launch at login (the person adds Kafel in System Settings > General > Login Items by hand).
 - No Dock icon and no app window.
 

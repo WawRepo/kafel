@@ -7,12 +7,12 @@ import KafelCore
 /// `KAFEL_SELFTESTS` flag, set by `scripts/build-app.sh`, never by `scripts/release.sh`).
 /// Start with `KAFEL_SELFTEST=<mode>`:
 ///
-/// - `render`: draws the overlay for a few screen sizes and the menu's screen switches (light and dark)
-///   into PNG files in `KAFEL_OUT`, and checks that a switch saves its screen (in a throw-away
-///   defaults domain, never Kafel's own).
-/// - `screens`: prints the attached screens and the 4 quarters of each.
-/// - `snap`: opens a test window in a second process and snaps it to every quarter of every screen
-///   through the Accessibility API, then reads the frame back. Needs the Accessibility permission
+/// - `render`: draws the overlay for a few screen sizes and both layouts, and the menu's screen rows
+///   (light and dark) into PNG files in `KAFEL_OUT`, and checks that a switch and a layout picker save
+///   their screen (in a throw-away defaults domain, never Kafel's own).
+/// - `screens`: prints the attached screens and the parts of each layout.
+/// - `snap`: opens a test window in a second process and snaps it to every part of both layouts on
+///   every screen through the Accessibility API, then reads the frame back. Needs the Accessibility permission
 ///   (exit code 2 without it). It moves only its own test window, never the mouse.
 /// - `probe`: read only. For each app window on screen: does the Accessibility hit-test on its title
 ///   bar find it, and how long do the app and the window server take to answer. Moves nothing.
@@ -41,24 +41,29 @@ enum SelfTest {
             return 1
         }
         try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
-        let cases: [(String, Screen, CGPoint)] = [
-            ("4k-1x", Screen(id: "a", frame: CGRect(x: 0, y: 0, width: 3840, height: 2160),
-                             visibleFrame: CGRect(x: 0, y: 0, width: 3840, height: 2135), scale: 1), CGPoint(x: 500, y: 2000)),
+        let fourK = Screen(id: "a", frame: CGRect(x: 0, y: 0, width: 3840, height: 2160),
+                           visibleFrame: CGRect(x: 0, y: 0, width: 3840, height: 2135), scale: 1)
+        let laptop = Screen(id: "c", frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                            visibleFrame: CGRect(x: 0, y: 70, width: 1512, height: 875), scale: 2)
+        let cases: [(String, Screen, Layout, CGPoint)] = [
+            ("4k-1x", fourK, .quarters, CGPoint(x: 500, y: 2000)),
             ("4k-2x", Screen(id: "b", frame: CGRect(x: 0, y: 0, width: 1920, height: 1080),
-                             visibleFrame: CGRect(x: 0, y: 0, width: 1920, height: 1055), scale: 2), CGPoint(x: 1500, y: 100)),
-            ("laptop", Screen(id: "c", frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
-                              visibleFrame: CGRect(x: 0, y: 70, width: 1512, height: 875), scale: 2), CGPoint(x: 1400, y: 900)),
+                             visibleFrame: CGRect(x: 0, y: 0, width: 1920, height: 1055), scale: 2), .quarters, CGPoint(x: 1500, y: 100)),
+            ("laptop", laptop, .quarters, CGPoint(x: 1400, y: 900)),
+            ("4k-1x-halves", fourK, .halves, CGPoint(x: 3000, y: 300)),
+            ("laptop-halves", laptop, .halves, CGPoint(x: 200, y: 900)),
         ]
         var failures = 0
-        for (name, screen, pointer) in cases {
-            guard let target = SnapPlanner.target(pointer: pointer, screens: [screen], isOn: { _ in true }) else {
+        for (name, screen, layout, pointer) in cases {
+            guard let target = SnapPlanner.target(pointer: pointer, screens: [screen], isOn: { _ in true },
+                                                  layout: { _ in layout }) else {
                 print("selftest: FAIL render \(name): no target")
                 failures += 1
                 continue
             }
             let path = (out as NSString).appendingPathComponent("overlay-\(name).png")
             if writeOverlay(target, to: path) {
-                print("selftest: PASS render \(name) \(target.quarter.name) \(path)")
+                print("selftest: PASS render \(name) \(target.tile.name) \(target.pixelSize) \(path)")
             } else {
                 print("selftest: FAIL render \(name)")
                 failures += 1
@@ -78,7 +83,7 @@ enum SelfTest {
         return failures == 0 ? 0 : 1
     }
 
-    /// The screen switches as the menu shows them, in light and dark mode, and their saving.
+    /// The screen rows as the menu shows them, in light and dark mode, and their saving.
     private static func menuRows(out: String) -> Int {
         var failures = 0
         let suite = "io.github.wawrepo.kafel.selftest"
@@ -87,7 +92,8 @@ enum SelfTest {
         defer { defaults.removePersistentDomain(forName: suite) }
         let settings = Settings(defaults: defaults)
         let rows = [("Built-in Display", "3024 × 1964", "laptop"), ("4K Display", "3840 × 2160", "monitor")].map { title, detail, id in
-            SwitchRow(title: title, detail: detail, isOn: settings.switches.isOn(id)) { on in settings.set(id, on: on) }
+            SwitchRow(title: title, detail: detail, isOn: settings.switches.isOn(id), layout: settings.layouts.layout(of: id),
+                      onChange: { on in settings.set(id, on: on) }, onLayout: { layout in settings.set(id, layout: layout) })
         }
         rows[1].flip()
         let saved = defaults.stringArray(forKey: "screensOff") ?? []
@@ -98,7 +104,29 @@ enum SelfTest {
         let ok2 = again.isEmpty && rows[1].toggle.state == .on
         print("selftest: \(ok2 ? "PASS" : "FAIL") menu: switching it on again saves \(again)")
         failures += (ok1 ? 0 : 1) + (ok2 ? 0 : 1)
-        rows[1].flip()   // draw one row off
+
+        func layouts() -> [String: String] { defaults.dictionary(forKey: "screenLayouts") as? [String: String] ?? [:] }
+        rows[1].pick(.halves)
+        let halves = layouts()
+        let ok3 = halves == ["monitor": "halves"] && settings.layouts.layout(of: "monitor") == .halves
+            && settings.layouts.layout(of: "laptop") == .quarters && rows[1].layout == .halves
+        print("selftest: \(ok3 ? "PASS" : "FAIL") menu: picking 2 halves for the 4K display saves \(halves)")
+        let reread = Settings(defaults: defaults)
+        let ok4 = reread.layouts.layout(of: "monitor") == .halves && reread.switches.isOn("monitor")
+        print("selftest: \(ok4 ? "PASS" : "FAIL") menu: a new start reads the 4K display's layout back")
+        rows[1].pick(.quarters)
+        let back = layouts()
+        let ok5 = back.isEmpty && settings.layouts.layout(of: "monitor") == .quarters
+        print("selftest: \(ok5 ? "PASS" : "FAIL") menu: picking 4 quarters again saves \(back)")
+        rows[1].flip()
+        let ok6 = !rows[1].picker.isEnabled && rows[0].picker.isEnabled
+        print("selftest: \(ok6 ? "PASS" : "FAIL") menu: the picker of a screen that is off is dimmed")
+        rows[1].flip()
+        let ok7 = rows[1].picker.isEnabled
+        print("selftest: \(ok7 ? "PASS" : "FAIL") menu: it is active again when the screen is on")
+        failures += [ok3, ok4, ok5, ok6, ok7].filter { !$0 }.count
+        rows[0].pick(.halves)   // draw one row with 2 halves
+        rows[1].flip()          // and one row off
 
         for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             let width = rows.map(\.frame.width).max()! + 40
@@ -168,11 +196,14 @@ enum SelfTest {
         for (index, screen) in attached.enumerated() {
             let info = screens[index]
             print("screen \(index): \(ScreenReader.label(of: screen)), scale \(info.scale), frame \(info.frame), usable \(info.visibleFrame)")
-            let grid = QuarterGrid(area: info.visibleFrame)
-            for quarter in Quarter.allCases {
-                let frame = grid.frame(of: quarter)
-                guard let target = SnapPlanner.target(pointer: CGPoint(x: frame.midX, y: frame.midY), screens: screens, isOn: { _ in true }) else { continue }
-                print("  \(quarter.name): window frame \(target.axFrame), \(Int(target.pixelSize.width)) × \(Int(target.pixelSize.height)) px")
+            for layout in Layout.allCases {
+                let grid = TileGrid(area: info.visibleFrame, layout: layout)
+                for tile in layout.tiles {
+                    let frame = grid.frame(of: tile)
+                    guard let target = SnapPlanner.target(pointer: CGPoint(x: frame.midX, y: frame.midY), screens: screens,
+                                                          isOn: { _ in true }, layout: { _ in layout }) else { continue }
+                    print("  \(tile.name): window frame \(target.axFrame), \(Int(target.pixelSize.width)) × \(Int(target.pixelSize.height)) px")
+                }
             }
         }
         print("selftest: PASS screens \(screens.count)")
@@ -233,7 +264,8 @@ enum SelfTest {
         // The whole drag path of the app, fed with pointer positions (the real mouse never moves):
         // press on the title bar, the window moves, drop on a quarter of the last screen.
         if let start = WindowAX.frame(window) {
-            let controller = DragController(isOn: { _ in true })
+            var layoutNow = Layout.quarters
+            let controller = DragController(isOn: { _ in true }, layout: { _ in layoutNow })
             let height = WindowAX.mainScreenHeight
             let press = Coordinates.flip(CGPoint(x: start.midX, y: start.minY + 10), mainScreenHeight: height)
             controller.handle(.leftMouseDown, pointer: press)
@@ -251,14 +283,14 @@ enum SelfTest {
             controller.handle(.leftMouseDragged, pointer: CGPoint(x: press.x + 60, y: press.y - 40))
             check(controller.isDragging, "drag path: the move is seen at the first drag event")
             let last = ScreenReader.screens().last ?? Screen(id: "-", frame: .zero, visibleFrame: .zero, scale: 1)
-            let quarter = QuarterGrid(area: last.visibleFrame).frame(of: .topRight)
+            let quarter = TileGrid(area: last.visibleFrame).frame(of: .topRight)
             let drop = CGPoint(x: quarter.midX, y: quarter.midY)
             controller.handle(.leftMouseDragged, pointer: drop)
             controller.handle(.leftMouseUp, pointer: drop)
             wait(0.8)
             let got = WindowAX.frame(window)
             let wanted = controller.lastSnap?.axFrame
-            check(controller.lastSnap?.quarter == .topRight && got != nil && wanted != nil && WindowAX.isClose(got!, wanted!, tolerance: 1),
+            check(controller.lastSnap?.tile == .topRight && got != nil && wanted != nil && WindowAX.isClose(got!, wanted!, tolerance: 1),
                   "drag path: drop snaps to top right: wanted \(wanted.map { "\($0)" } ?? "nothing"), got \(got.map { "\($0)" } ?? "nothing")")
             // The fallback when the hit-test fails: find the window by the window server's frame.
             if let id = WindowServer.match(pid: helper.processIdentifier, frame: got ?? .zero)?.id,
@@ -317,6 +349,24 @@ enum SelfTest {
                       "drag path: a new press cancels the re-snap: wanted \(free), got \(now.map { "\($0)" } ?? "nothing")")
             }
 
+            // With 2 halves, the same drag drops into the bottom half: the full width of the screen.
+            layoutNow = .halves
+            if let before = WindowAX.frame(window) {
+                _ = drag(from: before, by: CGVector(dx: 60, dy: -40))
+                let half = TileGrid(area: last.visibleFrame, layout: .halves).frame(of: .bottom)
+                let low = CGPoint(x: half.minX + 50, y: half.midY)
+                controller.handle(.leftMouseDragged, pointer: low)
+                controller.handle(.leftMouseUp, pointer: low)
+                wait(1.2)
+                let now = WindowAX.frame(window)
+                let wanted = controller.lastSnap?.axFrame
+                check(controller.lastSnap?.layout == .halves && controller.lastSnap?.tile == .bottom
+                        && wanted?.width == last.visibleFrame.width && now != nil && wanted != nil
+                        && WindowAX.isClose(now!, wanted!, tolerance: 1),
+                      "drag path: with 2 halves a drop snaps to the bottom half: wanted \(wanted.map { "\($0)" } ?? "nothing"), got \(now.map { "\($0)" } ?? "nothing")")
+            }
+            layoutNow = .quarters
+
             // The second press of a double click zooms the window: never a move.
             if let before = WindowAX.frame(window) {
                 _ = drag(from: before, by: CGVector(dx: 80, dy: 50), clickCount: 2)
@@ -329,25 +379,31 @@ enum SelfTest {
         let attached = NSScreen.screens
         let screens = ScreenReader.screens(of: attached)
         let names = attached.map(\.localizedName)
+        // Each snap's later checks give way to the next snap, as a new press does in the app.
+        var snaps = 0
         for (index, screen) in screens.enumerated() {
-            let grid = QuarterGrid(area: screen.visibleFrame)
-            for quarter in Quarter.allCases {
-                let frame = grid.frame(of: quarter)
-                let center = CGPoint(x: frame.midX, y: frame.midY)
-                let label = "\(names[index]) \(quarter.name)"
-                guard let target = SnapPlanner.target(pointer: center, screens: screens, isOn: { _ in true }),
-                      target.screenIndex == index, target.quarter == quarter else {
-                    check(false, "plan \(label)")
-                    continue
+            for layout in Layout.allCases {
+                let grid = TileGrid(area: screen.visibleFrame, layout: layout)
+                for tile in layout.tiles {
+                    let frame = grid.frame(of: tile)
+                    let center = CGPoint(x: frame.midX, y: frame.midY)
+                    let label = "\(names[index]) \(tile.name)"
+                    guard let target = SnapPlanner.target(pointer: center, screens: screens, isOn: { _ in true }, layout: { _ in layout }),
+                          target.screenIndex == index, target.tile == tile else {
+                        check(false, "plan \(label)")
+                        continue
+                    }
+                    snaps += 1
+                    let mine = snaps
+                    WindowAX.snap(window, to: target.axFrame) { snaps == mine }
+                    wait(0.8)
+                    let got = WindowAX.frame(window)
+                    check(got.map { WindowAX.isClose($0, target.axFrame, tolerance: 1) } ?? false,
+                          "snap \(label): wanted \(target.axFrame), got \(got.map { "\($0)" } ?? "nothing")")
+                    // The window under the part's middle is the test window (it floats above others).
+                    let hit = WindowAX.window(at: center)
+                    check(hit.map { WindowAX.pid(of: $0) == helper.processIdentifier } ?? false, "find window at \(label)")
                 }
-                WindowAX.snap(window, to: target.axFrame)
-                wait(0.8)
-                let got = WindowAX.frame(window)
-                check(got.map { WindowAX.isClose($0, target.axFrame, tolerance: 1) } ?? false,
-                      "snap \(label): wanted \(target.axFrame), got \(got.map { "\($0)" } ?? "nothing")")
-                // The window under the quarter's middle is the test window (it floats above others).
-                let hit = WindowAX.window(at: center)
-                check(hit.map { WindowAX.pid(of: $0) == helper.processIdentifier } ?? false, "find window at \(label)")
             }
         }
         return failures == 0 ? 0 : 1

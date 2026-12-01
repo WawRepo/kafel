@@ -2,18 +2,19 @@
 
 # Kafel
 
-A very small macOS menu bar app that splits each screen into 4 equal quarters.
+A very small macOS menu bar app that splits each screen into 4 equal quarters, or into 2 halves:
+top and bottom.
 
-Drag any window. Kafel draws the 4 quarters on the screen under the pointer and lights the one the
-window will fill. Drop it, and the window fills that quarter. A 4K screen gives 4 Full HD quarters.
+Drag any window. Kafel draws the parts of the screen under the pointer and lights the one the window
+will fill. Drop it, and the window fills that part. A 4K screen gives 4 Full HD quarters.
 
-The menu bar icon has one on/off switch per attached screen: Kafel on or off for that screen. The
-menu stays open while you flip the switches.
+The menu bar icon has one row per attached screen: a layout picker (4 quarters or 2 halves) and an
+on/off switch for Kafel on that screen. The menu stays open while you pick and flip.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-menu-dark.png">
-    <img src="docs/images/readme-menu-light.png" width="400" alt="Kafel's menu: an on/off switch for each screen, the Accessibility state, and Quit">
+    <img src="docs/images/readme-menu-light.png" width="400" alt="Kafel's menu: a layout picker and an on/off switch for each screen, the Accessibility state, and Quit">
   </picture>
 </p>
 
@@ -57,7 +58,7 @@ permission again.
 - A global mouse monitor sees the button go down, the drag and the release in any app. It needs no
   permission and sees only the mouse, never the keyboard.
 - The window server's window list tells Kafel when the window under the pointer moves with it.
-- On release, the macOS Accessibility API moves and resizes that window to the lit quarter. Kafel
+- On release, the macOS Accessibility API moves and resizes that window to the lit part. Kafel
   leaves full-screen windows, dialogs and panels alone.
 - Kafel splits each screen's usable area: below the menu bar and beside the Dock.
 
@@ -66,8 +67,9 @@ way, turn off "Drag windows to screen edges to tile" in System Settings > Deskto
 
 ## Privacy
 
-Kafel makes no network connections and collects nothing. It saves one setting: the screens you
-switched off. It never reads window titles or what is inside a window.
+Kafel makes no network connections and collects nothing. It saves 2 settings: the screens you
+switched off, and the screens you set to 2 halves. It never reads window titles or what is inside a
+window.
 
 For troubleshooting, Kafel writes one debug line per window drag to the macOS log. macOS keeps these
 lines only while someone watches the log live:

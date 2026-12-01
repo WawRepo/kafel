@@ -1,8 +1,10 @@
 #if KAFEL_SELFTESTS
 import AppKit
+import KafelCore
 
 /// The README's picture of Kafel's menu: a strip of desktop with the menu bar icon, and the open menu
-/// under it. The screen switches are the app's real `SwitchRow` views; the screen names are made up.
+/// under it. The screen rows (layout picker and switch) are the app's real `SwitchRow` views; the
+/// screen names are made up.
 /// Drawn by the `render` self-test, in light and dark.
 final class ReadmeMenuPicture: NSView {
     static let size = CGSize(width: 400, height: 216)
@@ -14,9 +16,10 @@ final class ReadmeMenuPicture: NSView {
 
     init() {
         super.init(frame: CGRect(origin: .zero, size: Self.size))
-        let rows = [("Built-in Display", "3024 × 1964", true), ("4K Display", "3840 × 2160", true)]
-        for (index, (title, detail, on)) in rows.enumerated() {
-            let row = SwitchRow(title: title, detail: detail, isOn: on) { _ in }
+        let rows: [(String, String, Layout)] = [("Built-in Display", "3024 × 1964", .quarters),
+                                                ("4K Display", "3840 × 2160", .halves)]
+        for (index, (title, detail, layout)) in rows.enumerated() {
+            let row = SwitchRow(title: title, detail: detail, isOn: true, layout: layout, onChange: { _ in }, onLayout: { _ in })
             row.frame = CGRect(x: menuFrame.minX, y: menuFrame.minY + 30 + CGFloat(index) * SwitchRow.height,
                                width: menuFrame.width, height: SwitchRow.height)
             addSubview(row)

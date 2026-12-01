@@ -1,7 +1,9 @@
 import AppKit
+import KafelCore
 
-/// A menu row: a name, a grey detail, and an Apple on/off switch on the right. A click on the switch
-/// or anywhere on the row flips it. As the view of a menu item, it keeps the menu open.
+/// A menu row for one screen: a name, a grey detail, a layout picker (4 quarters or 2 halves) and an
+/// Apple on/off switch on the right. A click on the switch or anywhere on the row outside the picker
+/// flips the switch. As the view of a menu item, it keeps the menu open.
 final class SwitchRow: NSView {
     /// Lines the name up with the menu's own text (section header, "Accessibility: allowed").
     static let leading: CGFloat = 21
@@ -9,10 +11,24 @@ final class SwitchRow: NSView {
     static let height: CGFloat = 28
 
     let toggle = NSSwitch()
+    let picker: NSSegmentedControl
     private let onChange: (Bool) -> Void
+    private let onLayout: (Layout) -> Void
 
-    init(title: String, detail: String, isOn: Bool, onChange: @escaping (Bool) -> Void) {
+    /// The picker's icons: the screen split in 4, and the screen split into top and bottom.
+    static func image(of layout: Layout) -> NSImage? {
+        switch layout {
+        case .quarters: return NSImage(systemSymbolName: "rectangle.split.2x2", accessibilityDescription: "4 quarters")
+        case .halves: return NSImage(systemSymbolName: "rectangle.split.1x2", accessibilityDescription: "2 halves, top and bottom")
+        }
+    }
+
+    init(title: String, detail: String, isOn: Bool, layout: Layout,
+         onChange: @escaping (Bool) -> Void, onLayout: @escaping (Layout) -> Void) {
         self.onChange = onChange
+        self.onLayout = onLayout
+        picker = NSSegmentedControl(images: Layout.allCases.map { Self.image(of: $0) ?? NSImage() },
+                                    trackingMode: .selectOne, target: nil, action: nil)
         super.init(frame: .zero)
 
         let text = NSMutableAttributedString(string: title, attributes: [
@@ -26,6 +42,16 @@ final class SwitchRow: NSView {
         label.translatesAutoresizingMaskIntoConstraints = false
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
+        picker.controlSize = .small
+        picker.selectedSegment = Layout.allCases.firstIndex(of: layout) ?? 0
+        picker.setToolTip("4 quarters", forSegment: 0)
+        picker.setToolTip("2 halves: top and bottom", forSegment: 1)
+        picker.setAccessibilityLabel("Layout for \(title)")
+        picker.target = self
+        picker.action = #selector(picked)
+        picker.isEnabled = isOn
+        picker.translatesAutoresizingMaskIntoConstraints = false
+
         toggle.controlSize = .small
         toggle.state = isOn ? .on : .off
         toggle.target = self
@@ -34,23 +60,27 @@ final class SwitchRow: NSView {
         toggle.translatesAutoresizingMaskIntoConstraints = false
 
         addSubview(label)
+        addSubview(picker)
         addSubview(toggle)
         NSLayoutConstraint.activate([
             label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.leading),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
-            toggle.leadingAnchor.constraint(greaterThanOrEqualTo: label.trailingAnchor, constant: 20),
+            picker.leadingAnchor.constraint(greaterThanOrEqualTo: label.trailingAnchor, constant: 20),
+            picker.centerYAnchor.constraint(equalTo: centerYAnchor),
+            toggle.leadingAnchor.constraint(equalTo: picker.trailingAnchor, constant: 10),
             toggle.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.trailing),
             toggle.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
         // The menu takes its width from the widest row and stretches the others to it.
-        let width = Self.leading + label.intrinsicContentSize.width + 20 + toggle.intrinsicContentSize.width + Self.trailing
+        let width = Self.leading + label.intrinsicContentSize.width + 20 + picker.intrinsicContentSize.width + 10
+            + toggle.intrinsicContentSize.width + Self.trailing
         setFrameSize(NSSize(width: ceil(width), height: Self.height))
         autoresizingMask = [.width]
     }
 
     required init?(coder: NSCoder) { nil }
 
-    /// A click on the row, outside the switch.
+    /// A click on the row, outside the switch and the picker.
     override func mouseUp(with event: NSEvent) {
         flip()
     }
@@ -60,7 +90,20 @@ final class SwitchRow: NSView {
         switched()
     }
 
+    /// Picks a layout, as a click on its icon does.
+    func pick(_ layout: Layout) {
+        picker.selectedSegment = Layout.allCases.firstIndex(of: layout) ?? 0
+        picked()
+    }
+
+    var layout: Layout { Layout.allCases[max(0, picker.selectedSegment)] }
+
     @objc private func switched() {
+        picker.isEnabled = toggle.state == .on
         onChange(toggle.state == .on)
+    }
+
+    @objc private func picked() {
+        onLayout(layout)
     }
 }

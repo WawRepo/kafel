@@ -10,14 +10,14 @@ final class SnapPlannerTests: XCTestCase {
         let screen = Screen(id: "4K", frame: CGRect(x: 0, y: 0, width: 3840, height: 2160),
                             visibleFrame: CGRect(x: 0, y: 0, width: 3840, height: 2135), scale: 1)
         let target = try XCTUnwrap(SnapPlanner.target(pointer: CGPoint(x: 100, y: 2000), screens: [screen], isOn: allOn))
-        XCTAssertEqual(target.quarter, .topLeft)
+        XCTAssertEqual(target.tile, .topLeft)
         XCTAssertEqual(target.frame, CGRect(x: 0, y: 1067, width: 1920, height: 1068))
         // The window's top edge sits right under the menu bar.
         XCTAssertEqual(target.axFrame, CGRect(x: 0, y: 25, width: 1920, height: 1068))
         XCTAssertEqual(target.pixelSize, CGSize(width: 1920, height: 1068))
 
         let bottom = try XCTUnwrap(SnapPlanner.target(pointer: CGPoint(x: 3000, y: 10), screens: [screen], isOn: allOn))
-        XCTAssertEqual(bottom.quarter, .bottomRight)
+        XCTAssertEqual(bottom.tile, .bottomRight)
         XCTAssertEqual(bottom.axFrame, CGRect(x: 1920, y: 1093, width: 1920, height: 1067))
     }
 
@@ -26,7 +26,7 @@ final class SnapPlannerTests: XCTestCase {
         let frame = CGRect(x: 0, y: 0, width: 1920, height: 1080)
         let screen = Screen(id: "4K", frame: frame, visibleFrame: frame, scale: 2)
         let target = try XCTUnwrap(SnapPlanner.target(pointer: CGPoint(x: 1500, y: 800), screens: [screen], isOn: allOn))
-        XCTAssertEqual(target.quarter, .topRight)
+        XCTAssertEqual(target.tile, .topRight)
         XCTAssertEqual(target.frame.size, CGSize(width: 960, height: 540))
         XCTAssertEqual(target.pixelSize, CGSize(width: 1920, height: 1080))
         XCTAssertEqual(target.axFrame, CGRect(x: 960, y: 0, width: 960, height: 540))
@@ -41,7 +41,7 @@ final class SnapPlannerTests: XCTestCase {
         let target = try XCTUnwrap(SnapPlanner.target(pointer: CGPoint(x: 3000, y: 100), screens: screens, isOn: allOn))
         XCTAssertEqual(target.screenIndex, 1)
         XCTAssertEqual(target.screenID, "4K")
-        XCTAssertEqual(target.quarter, .bottomRight)
+        XCTAssertEqual(target.tile, .bottomRight)
         XCTAssertEqual(target.frame, CGRect(x: 2472, y: 0, width: 960, height: 527))
         // Accessibility y is measured from the top of the laptop screen (the main screen).
         XCTAssertEqual(target.axFrame, CGRect(x: 2472, y: 455, width: 960, height: 527))
@@ -67,12 +67,12 @@ final class SnapPlannerTests: XCTestCase {
 
         let up = try XCTUnwrap(SnapPlanner.target(pointer: CGPoint(x: 100, y: 3000), screens: screens, isOn: switches.isOn))
         XCTAssertEqual(up.screenID, "above")
-        XCTAssertEqual(up.quarter, .topLeft)
+        XCTAssertEqual(up.tile, .topLeft)
         // Above the main screen, so the Accessibility y is negative.
         XCTAssertEqual(up.axFrame, CGRect(x: 0, y: -1055, width: 960, height: 528))
 
         let mainTarget = try XCTUnwrap(SnapPlanner.target(pointer: CGPoint(x: 100, y: 100), screens: screens, isOn: switches.isOn))
-        XCTAssertEqual(mainTarget.quarter, .bottomLeft)
+        XCTAssertEqual(mainTarget.tile, .bottomLeft)
         // The Dock takes the bottom 70 pt: the window stops above it.
         XCTAssertEqual(mainTarget.frame, CGRect(x: 0, y: 70, width: 1920, height: 1032))
         XCTAssertEqual(mainTarget.axFrame.maxY, 2160 - 70)
@@ -80,5 +80,44 @@ final class SnapPlannerTests: XCTestCase {
 
     func testNoScreens() {
         XCTAssertNil(SnapPlanner.target(pointer: .zero, screens: [], isOn: allOn))
+    }
+
+    func testHalvesOnOneScreenAndQuartersOnTheOther() throws {
+        let laptop = Screen(id: "laptop", frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                            visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 945), scale: 2)
+        let external = Screen(id: "4K", frame: CGRect(x: 0, y: 982, width: 3840, height: 2160),
+                              visibleFrame: CGRect(x: 0, y: 982, width: 3840, height: 2135), scale: 1)
+        let screens = [laptop, external]
+        var layouts = ScreenLayouts()
+        layouts.set("4K", .halves)
+
+        let top = try XCTUnwrap(SnapPlanner.target(pointer: CGPoint(x: 3500, y: 2500), screens: screens,
+                                                   isOn: allOn, layout: layouts.layout(of:)))
+        XCTAssertEqual(top.screenID, "4K")
+        XCTAssertEqual(top.layout, .halves)
+        XCTAssertEqual(top.tile, .top)
+        XCTAssertEqual(top.area, external.visibleFrame)
+        XCTAssertEqual(top.frame, CGRect(x: 0, y: 2049, width: 3840, height: 1068))
+        // Above the laptop (the main screen), so the Accessibility y is negative.
+        XCTAssertEqual(top.axFrame, CGRect(x: 0, y: -2135, width: 3840, height: 1068))
+        XCTAssertEqual(top.pixelSize, CGSize(width: 3840, height: 1068))
+
+        let bottom = try XCTUnwrap(SnapPlanner.target(pointer: CGPoint(x: 10, y: 1000), screens: screens,
+                                                      isOn: allOn, layout: layouts.layout(of:)))
+        XCTAssertEqual(bottom.tile, .bottom)
+        XCTAssertEqual(bottom.axFrame, CGRect(x: 0, y: -1067, width: 3840, height: 1067))
+
+        // The laptop keeps 4 quarters.
+        let onLaptop = try XCTUnwrap(SnapPlanner.target(pointer: CGPoint(x: 10, y: 900), screens: screens,
+                                                        isOn: allOn, layout: layouts.layout(of:)))
+        XCTAssertEqual(onLaptop.layout, .quarters)
+        XCTAssertEqual(onLaptop.tile, .topLeft)
+    }
+
+    func testAScreenThatIsOffStaysOffInEitherLayout() {
+        let screen = Screen(id: "4K", frame: CGRect(x: 0, y: 0, width: 3840, height: 2160),
+                            visibleFrame: CGRect(x: 0, y: 0, width: 3840, height: 2135), scale: 1)
+        XCTAssertNil(SnapPlanner.target(pointer: CGPoint(x: 100, y: 100), screens: [screen],
+                                        isOn: { _ in false }, layout: { _ in .halves }))
     }
 }

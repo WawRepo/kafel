@@ -4,7 +4,7 @@ import CoreGraphics
 ///
 /// The app feeds it the mouse events and the frame of the window that was under the pointer at
 /// mouse down. When that window moves with the pointer, it is a window drag: Kafel shows the
-/// quarters and snaps the window on mouse up.
+/// parts and snaps the window on mouse up.
 public struct DragTracker: Equatable, Sendable {
     public enum Phase: Equatable, Sendable {
         /// No button down.

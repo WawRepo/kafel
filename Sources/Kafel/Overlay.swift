@@ -1,8 +1,8 @@
 import AppKit
 import KafelCore
 
-/// A see-through window over the split area of one screen. It draws the 4 quarters and lights the
-/// one the window will fill. It never takes a click.
+/// A see-through window over the split area of one screen. It draws the parts of the screen's layout
+/// and lights the one the window will fill. It never takes a click.
 final class Overlay {
     private var panel: NSPanel?
     private let view = OverlayView()
@@ -41,17 +41,19 @@ final class Overlay {
 
 final class OverlayView: NSView {
     struct Model: Equatable {
-        /// The 4 quarters in the view's coordinates, in `Quarter.allCases` order.
-        var quarters: [CGRect]
-        var lit: Quarter
-        /// The lit quarter's size in pixels, for example "1920 × 1068".
+        /// The parts in the view's coordinates, in `layout.tiles` order.
+        var tiles: [Tile]
+        var frames: [CGRect]
+        var lit: Tile
+        /// The lit part's size in pixels, for example "1920 × 1068".
         var label: String
 
         init(target: SnapTarget) {
-            let grid = QuarterGrid(area: target.area)
+            let grid = TileGrid(area: target.area, layout: target.layout)
             let origin = target.area.origin
-            quarters = Quarter.allCases.map { grid.frame(of: $0).offsetBy(dx: -origin.x, dy: -origin.y) }
-            lit = target.quarter
+            tiles = target.layout.tiles
+            frames = grid.frames.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }
+            lit = target.tile
             label = "\(Int(target.pixelSize.width.rounded())) × \(Int(target.pixelSize.height.rounded()))"
         }
     }
@@ -65,8 +67,8 @@ final class OverlayView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let model else { return }
         let accent = NSColor.controlAccentColor
-        for (quarter, frame) in zip(Quarter.allCases, model.quarters) {
-            let lit = quarter == model.lit
+        for (tile, frame) in zip(model.tiles, model.frames) {
+            let lit = tile == model.lit
             let path = NSBezierPath(roundedRect: frame.insetBy(dx: 8, dy: 8), xRadius: 14, yRadius: 14)
             (lit ? accent.withAlphaComponent(0.30) : NSColor.black.withAlphaComponent(0.10)).setFill()
             path.fill()
