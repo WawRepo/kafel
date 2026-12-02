@@ -47,7 +47,9 @@ needs no permission. Take the zip for your Ubuntu (`gnome-shell --version` shows
 | 22.04 LTS | 42    | `Kafel-gnome42-<version>.zip`  |
 
 1. Download the zip from the [Releases](../../releases) page.
-2. Install it: `gnome-extensions install --force Kafel-gnome42-<version>.zip` (or the other zip)
+2. Install it: `gnome-extensions install --force Kafel-gnome-<version>.zip` (on Ubuntu 22.04:
+   `Kafel-gnome42-<version>.zip`). With the wrong zip, the Extensions app says Kafel is incompatible
+   with your GNOME.
 3. Log out and log in again (GNOME loads a new extension only at login).
 4. Turn it on: `gnome-extensions enable kafel@wawrepo`, or in the Extensions app.
 

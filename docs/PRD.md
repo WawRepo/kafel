@@ -85,8 +85,8 @@ rules as above. What differs:
 - **Settings:** GNOME's settings store (GSettings, `org.gnome.shell.extensions.kafel`): the screens
   that are off and the screens set to 2 halves. Kafel names a screen by its maker, model and serial
   number, so the settings follow the screen to another port.
-- **Platform:** GNOME Shell 50 (Ubuntu 26.04 LTS), GNOME Shell 46 (Ubuntu 24.04 LTS, the same zip),
-  and GNOME Shell 42 (Ubuntu 22.04 LTS, the owner's PC; the owner's answer "A" on 2026-12-01). GNOME
+- **Platform:** GNOME Shell 50 (Ubuntu 26.04 LTS), GNOME Shell 46 (Ubuntu 24.04 LTS, the same zip; the owner's PC),
+  and GNOME Shell 42 (Ubuntu 22.04 LTS; the owner's answer "A" on 2026-12-01). GNOME
   45 changed how extensions load, so
   GNOME 42 gets its own copy of the extension (`gnome/gnome42/`) with the same behaviour; the layout
   math (`tiles.js`) is shared. On 22.04 Kafel works in the Wayland and the X11 session. Other GNOME
