@@ -83,9 +83,9 @@ shares the layout math (`tiles.js`) with it.
 
 ```sh
 gnome/tests/run.sh                         # unit tests, both module styles (on Ubuntu)
-gnome/pack.sh 1.3.0 dist 50                # the zip for GNOME 50
-gnome/pack.sh 1.3.0 dist 42                # the zip for GNOME 42
-gnome/selftest/run.sh user out dist/Kafel-gnome-1.3.0.zip   # self-test in a hidden GNOME Shell
+gnome/pack.sh 1.4.0 dist 50                # the zip for GNOME 50
+gnome/pack.sh 1.4.0 dist 42                # the zip for GNOME 42
+gnome/selftest/run.sh user out dist/Kafel-gnome-1.4.0.zip   # self-test in a hidden GNOME Shell
 ```
 
 The self-test starts its own headless GNOME Shell with 2 virtual screens, so it never touches your
