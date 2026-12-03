@@ -32,6 +32,11 @@ No settings window, no keyboard shortcuts, no other layouts. For more, use
 3. macOS asks for the Accessibility permission. Turn Kafel on in System Settings > Privacy &
    Security > Accessibility. Until then the menu bar icon is a warning sign.
 
+**After an update** the release is a new copy that macOS does not know yet. The Accessibility list may
+still show Kafel switched on, but that switch is for the old copy, and Kafel's menu shows "Allow Kafel
+in Accessibility…". Select Kafel in the list, click **−** to remove it, quit and open Kafel again, and
+turn it on when macOS asks.
+
 To start Kafel at login, add it in System Settings > General > Login Items.
 
 ## Install on Ubuntu

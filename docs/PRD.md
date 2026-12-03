@@ -60,6 +60,9 @@ The author, on a laptop with a 4K screen attached. Then anyone who wants a tiny,
 - Moving other apps' windows needs macOS's Accessibility permission. Only the person can grant it.
 - On first launch macOS asks. Until the permission is on, the menu bar icon is a warning sign and the
   menu has "Allow Kafel in Accessibility…", which opens the right page in System Settings.
+- The release is signed ad hoc, so macOS ties the permission to that exact copy. After an update the
+  person grants it again: the old entry stays in the list, switched on, so they remove it first
+  (README, "Install"). Kafel notices the new permission within 2 seconds, without a restart.
 
 ### Not in version 1
 
