@@ -7,9 +7,11 @@ import KafelCore
 /// screen names are made up.
 /// Drawn by the `render` self-test, in light and dark.
 final class ReadmeMenuPicture: NSView {
-    static let size = CGSize(width: 400, height: 216)
+    static let size = CGSize(width: 440, height: 216)
 
-    private let menuFrame = CGRect(x: 24, y: 38, width: 352, height: 156)
+    private let menuFrame = CGRect(x: 24, y: 38, width: 392, height: 156)
+    /// False when a row needs more width than the menu has (its name would break onto 2 lines).
+    private(set) var rowsFit = true
     private let iconFrame = CGRect(x: 30, y: 3, width: 34, height: 22)
 
     override var isFlipped: Bool { true }
@@ -17,9 +19,10 @@ final class ReadmeMenuPicture: NSView {
     init() {
         super.init(frame: CGRect(origin: .zero, size: Self.size))
         let rows: [(String, String, Layout)] = [("Built-in Display", "3024 × 1964", .quarters),
-                                                ("4K Display", "3840 × 2160", .halves)]
+                                                ("4K Display", "3840 × 2160", .columns)]
         for (index, (title, detail, layout)) in rows.enumerated() {
             let row = SwitchRow(title: title, detail: detail, isOn: true, layout: layout, onChange: { _ in }, onLayout: { _ in })
+            rowsFit = rowsFit && row.frame.width <= menuFrame.width
             row.frame = CGRect(x: menuFrame.minX, y: menuFrame.minY + 30 + CGFloat(index) * SwitchRow.height,
                                width: menuFrame.width, height: SwitchRow.height)
             addSubview(row)
@@ -98,6 +101,7 @@ final class ReadmeMenuPicture: NSView {
     /// Writes the picture at 2x to `path`.
     static func write(appearance: NSAppearance.Name, to path: String) -> Bool {
         let view = ReadmeMenuPicture()
+        guard view.rowsFit else { return false }
         view.appearance = NSAppearance(named: appearance)
         view.layoutSubtreeIfNeeded()
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2),

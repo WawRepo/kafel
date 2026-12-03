@@ -3,18 +3,18 @@
 # Kafel
 
 A very small window splitter for macOS (a menu bar app) and Ubuntu (a GNOME Shell extension). It
-splits each screen into 4 equal quarters, or into 2 halves: top and bottom.
+splits each screen into 4 equal quarters, or into 2 halves: top and bottom, or left and right.
 
 Drag any window. Kafel draws the parts of the screen under the pointer and lights the one the window
 will fill. Drop it, and the window fills that part. A 4K screen gives 4 Full HD quarters.
 
-The menu bar icon has one row per attached screen: a layout picker (4 quarters or 2 halves) and an
-on/off switch for Kafel on that screen. The menu stays open while you pick and flip.
+The menu bar icon has one row per attached screen: a layout picker (4 quarters, 2 halves top and
+bottom, or 2 halves left and right) and an on/off switch for Kafel on that screen. The menu stays open while you pick and flip.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-menu-dark.png">
-    <img src="docs/images/readme-menu-light.png" width="400" alt="Kafel's menu: a layout picker and an on/off switch for each screen, the Accessibility state, and Quit">
+    <img src="docs/images/readme-menu-light.png" width="440" alt="Kafel's menu: a layout picker and an on/off switch for each screen, the Accessibility state, and Quit">
   </picture>
 </p>
 
@@ -89,7 +89,7 @@ gnome/selftest/run.sh user out dist/Kafel-gnome-1.3.0.zip   # self-test in a hid
 ```
 
 The self-test starts its own headless GNOME Shell with 2 virtual screens, so it never touches your
-desktop. It drags a test window to every part of both layouts on both screens and clicks the menu.
+desktop. It drags a test window to every part of all 3 layouts on both screens and clicks the menu.
 
 `build-app.sh` builds for your Mac's CPU. The release is one universal app (Apple Silicon and
 Intel); `KAFEL_ARCHS="arm64 x86_64"` does the same for any build. `build-app.sh` signs with your

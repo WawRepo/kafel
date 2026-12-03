@@ -18,7 +18,7 @@ out=${2:?$usage}
 target=${3:-50}
 gnome="$(cd "$(dirname "$0")" && pwd)"
 main="$gnome/kafel@wawrepo"
-shared=(icons/kafel-symbolic.svg icons/kafel-quarters-symbolic.svg icons/kafel-halves-symbolic.svg
+shared=(icons/kafel-symbolic.svg icons/kafel-quarters-symbolic.svg icons/kafel-halves-symbolic.svg icons/kafel-columns-symbolic.svg
         schemas/org.gnome.shell.extensions.kafel.gschema.xml)
 own=(metadata.json extension.js drag.js menu.js overlay.js screens.js stylesheet.css)
 case "$target" in

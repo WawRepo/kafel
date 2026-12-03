@@ -1,7 +1,8 @@
 import AppKit
 import KafelCore
 
-/// A menu row for one screen: a name, a grey detail, a layout picker (4 quarters or 2 halves) and an
+/// A menu row for one screen: a name, a grey detail, a layout picker (4 quarters, or 2 halves top and
+/// bottom or left and right) and an
 /// Apple on/off switch on the right. A click on the switch or anywhere on the row outside the picker
 /// flips the switch. As the view of a menu item, it keeps the menu open.
 final class SwitchRow: NSView {
@@ -15,11 +16,21 @@ final class SwitchRow: NSView {
     private let onChange: (Bool) -> Void
     private let onLayout: (Layout) -> Void
 
-    /// The picker's icons: the screen split in 4, and the screen split into top and bottom.
+    /// What each layout is called in the picker's tooltips and for VoiceOver.
+    static func name(of layout: Layout) -> String {
+        switch layout {
+        case .quarters: return "4 quarters"
+        case .halves: return "2 halves: top and bottom"
+        case .columns: return "2 halves: left and right"
+        }
+    }
+
+    /// The picker's icons: the screen split in 4, into top and bottom, and into left and right.
     static func image(of layout: Layout) -> NSImage? {
         switch layout {
-        case .quarters: return NSImage(systemSymbolName: "rectangle.split.2x2", accessibilityDescription: "4 quarters")
-        case .halves: return NSImage(systemSymbolName: "rectangle.split.1x2", accessibilityDescription: "2 halves, top and bottom")
+        case .quarters: return NSImage(systemSymbolName: "rectangle.split.2x2", accessibilityDescription: name(of: layout))
+        case .halves: return NSImage(systemSymbolName: "rectangle.split.1x2", accessibilityDescription: name(of: layout))
+        case .columns: return NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: name(of: layout))
         }
     }
 
@@ -44,8 +55,9 @@ final class SwitchRow: NSView {
 
         picker.controlSize = .small
         picker.selectedSegment = Layout.allCases.firstIndex(of: layout) ?? 0
-        picker.setToolTip("4 quarters", forSegment: 0)
-        picker.setToolTip("2 halves: top and bottom", forSegment: 1)
+        for (segment, choice) in Layout.allCases.enumerated() {
+            picker.setToolTip(Self.name(of: choice), forSegment: segment)
+        }
         picker.setAccessibilityLabel("Layout for \(title)")
         picker.target = self
         picker.action = #selector(picked)

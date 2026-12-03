@@ -104,9 +104,44 @@ final class TileGridTests: XCTestCase {
         XCTAssertEqual(grid.tile(at: CGPoint(x: 100, y: -5)), .bottom)
     }
 
+    func testSideBySideHalvesOfA4KScreen() {
+        // 4K at 1x, menu bar 25 pt, Dock on the left (70 pt): the same split line as the quarters,
+        // each half the full height of the area.
+        let area = CGRect(x: 70, y: 0, width: 3770, height: 2135)
+        let grid = TileGrid(area: area, layout: .columns)
+        XCTAssertEqual(grid.frames, [CGRect(x: 70, y: 0, width: 1885, height: 2135),
+                                     CGRect(x: 1955, y: 0, width: 1885, height: 2135)])
+        XCTAssertEqual(grid.frame(of: .left).width, TileGrid(area: area).frame(of: .topLeft).width)
+    }
+
+    func testSideBySideHalvesWithOddSidesAndAnOffsetArea() {
+        // Left of the main screen, odd sides: the right half gets the extra point, both are full height.
+        let grid = TileGrid(area: CGRect(x: -1365, y: 0, width: 1365, height: 767), layout: .columns)
+        XCTAssertEqual(grid.frame(of: .left), CGRect(x: -1365, y: 0, width: 682, height: 767))
+        XCTAssertEqual(grid.frame(of: .right), CGRect(x: -683, y: 0, width: 683, height: 767))
+    }
+
+    func testSideBySideHalfAtPoint() {
+        let grid = TileGrid(area: CGRect(x: 0, y: 0, width: 3840, height: 2135), layout: .columns)
+        // Top and bottom do not matter.
+        XCTAssertEqual(grid.tile(at: CGPoint(x: 500, y: 2000)), .left)
+        XCTAssertEqual(grid.tile(at: CGPoint(x: 500, y: 10)), .left)
+        XCTAssertEqual(grid.tile(at: CGPoint(x: 3000, y: 2000)), .right)
+        XCTAssertEqual(grid.tile(at: CGPoint(x: 3000, y: 10)), .right)
+        // On the split line: right wins.
+        XCTAssertEqual(grid.tile(at: CGPoint(x: 1920, y: 1000)), .right)
+        XCTAssertEqual(grid.tile(at: CGPoint(x: 1919.9, y: 1000)), .left)
+        // In the menu bar, and left of the area: the nearest half.
+        XCTAssertEqual(grid.tile(at: CGPoint(x: 3830, y: 2150)), .right)
+        XCTAssertEqual(grid.tile(at: CGPoint(x: -5, y: 100)), .left)
+    }
+
     func testLayoutTiles() {
         XCTAssertEqual(Layout.quarters.tiles, [.topLeft, .topRight, .bottomLeft, .bottomRight])
         XCTAssertEqual(Layout.halves.tiles, [.top, .bottom])
+        XCTAssertEqual(Layout.columns.tiles, [.left, .right])
+        // The saved names: "halves" stays top and bottom (saved since 1.1.0).
+        XCTAssertEqual(Layout.allCases.map(\.rawValue), ["quarters", "halves", "columns"])
         XCTAssertEqual(TileGrid(area: CGRect(x: 0, y: 0, width: 10, height: 10)).layout, .quarters)
     }
 }

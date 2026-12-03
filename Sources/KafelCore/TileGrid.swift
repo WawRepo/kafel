@@ -6,12 +6,15 @@ public enum Layout: String, CaseIterable, Sendable {
     case quarters
     /// 2 halves, one above the other: top and bottom, each the full width.
     case halves
+    /// 2 halves side by side: left and right, each the full height.
+    case columns
 
     /// The parts of the layout, in reading order.
     public var tiles: [Tile] {
         switch self {
         case .quarters: return [.topLeft, .topRight, .bottomLeft, .bottomRight]
         case .halves: return [.top, .bottom]
+        case .columns: return [.left, .right]
         }
     }
 }
@@ -20,6 +23,7 @@ public enum Layout: String, CaseIterable, Sendable {
 public enum Tile: Int, CaseIterable, Sendable {
     case topLeft, topRight, bottomLeft, bottomRight
     case top, bottom
+    case left, right
 
     public var name: String {
         switch self {
@@ -29,6 +33,8 @@ public enum Tile: Int, CaseIterable, Sendable {
         case .bottomRight: return "bottom right"
         case .top: return "top half"
         case .bottom: return "bottom half"
+        case .left: return "left half"
+        case .right: return "right half"
         }
     }
 }
@@ -36,8 +42,9 @@ public enum Tile: Int, CaseIterable, Sendable {
 /// Splits an area into the parts of a layout. The parts cover the area with no gap and no overlap.
 ///
 /// Coordinates are AppKit's: y grows up, so "top" is the larger y. Sizes are whole points: when a
-/// side has an odd length, the right column and the top row get the extra point. Both layouts use the
-/// same split line across, so the top half is as high as a top quarter.
+/// side has an odd length, the right column and the top row get the extra point. All layouts use the
+/// same split lines, so the top half is as high as a top quarter and the left half is as wide as a
+/// left quarter.
 public struct TileGrid: Equatable, Sendable {
     public let area: CGRect
     public let layout: Layout
@@ -58,7 +65,7 @@ public struct TileGrid: Equatable, Sendable {
     /// The frames of the layout's parts, in `layout.tiles` order.
     public var frames: [CGRect] { layout.tiles.map(frame(of:)) }
 
-    /// The frame of a part. A part of the other layout gets its frame too (the self-tests use this).
+    /// The frame of a part. A part of another layout gets its frame too (the self-tests use this).
     public func frame(of tile: Tile) -> CGRect {
         let rightWidth = area.maxX - splitX
         let topHeight = area.maxY - splitY
@@ -69,6 +76,8 @@ public struct TileGrid: Equatable, Sendable {
         case .bottomRight: return CGRect(x: splitX, y: area.minY, width: rightWidth, height: bottomHeight)
         case .top: return CGRect(x: area.minX, y: splitY, width: area.width, height: topHeight)
         case .bottom: return CGRect(x: area.minX, y: area.minY, width: area.width, height: bottomHeight)
+        case .left: return CGRect(x: area.minX, y: area.minY, width: leftWidth, height: area.height)
+        case .right: return CGRect(x: splitX, y: area.minY, width: rightWidth, height: area.height)
         }
     }
 
@@ -80,6 +89,8 @@ public struct TileGrid: Equatable, Sendable {
         switch (layout, top, left) {
         case (.halves, true, _): return .top
         case (.halves, false, _): return .bottom
+        case (.columns, _, true): return .left
+        case (.columns, _, false): return .right
         case (.quarters, true, true): return .topLeft
         case (.quarters, true, false): return .topRight
         case (.quarters, false, true): return .bottomLeft

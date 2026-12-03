@@ -2,7 +2,7 @@
 // separate headless GNOME Shell (its own D-Bus session, settings and virtual screens). It never runs
 // in a person's desktop, and the release zip does not contain it.
 //
-// It opens a real GTK 4 window, drags it by its title bar with a virtual mouse to every part of both
+// It opens a real GTK 4 window, drags it by its title bar with a virtual mouse to every part of all 3
 // layouts on every screen, and reads the window back. It also clicks the top bar menu. Each check
 // prints a "selftest: PASS ..." or "selftest: FAIL ..." line to $KAFEL_OUT/selftest.txt, and the
 // screenshots go to $KAFEL_OUT. At the end it writes $KAFEL_OUT/done.
@@ -415,6 +415,12 @@ export default class KafelSelfTest extends Extension {
         check(layouts()[row.screenId] === 'halves' && row.layout === 'halves' && row.isOn && indicator.menu.isOpen,
             'a click on the 2-halves icon sets 2 halves; the switch stays on; the menu stays open',
             `saved ${JSON.stringify(layouts())}, on ${row.isOn}, open ${indicator.menu.isOpen}`);
+        check(row.buttons.size === 3, 'the picker has 3 icons', `${row.buttons.size}`);
+        await p.clickActor(row.buttons.get('columns'));
+        check(layouts()[row.screenId] === 'columns' && row.layout === 'columns' && !row.buttons.get('halves').checked &&
+            row.buttons.get('columns').checked && row.isOn && indicator.menu.isOpen,
+        'a click on the left-and-right icon sets 2 halves side by side; the menu stays open',
+        `saved ${JSON.stringify(layouts())}, on ${row.isOn}, open ${indicator.menu.isOpen}`);
         const box = indicator.menu.actor;
         const [x, y] = box.get_transformed_position();
         const [width, height] = box.get_transformed_size();

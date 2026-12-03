@@ -9,7 +9,7 @@
     <key name="screen-layouts" type="a{ss}">
       <default>{}</default>
       <summary>Screens that split into 2 halves</summary>
-      <description>Screen id to layout name ("halves"). A screen that is not listed splits into 4 quarters.</description>
+      <description>Screen id to layout name: "halves" (top and bottom) or "columns" (left and right). A screen that is not listed splits into 4 quarters.</description>
     </key>
   </schema>
 </schemalist>

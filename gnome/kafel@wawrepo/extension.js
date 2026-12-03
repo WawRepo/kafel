@@ -1,8 +1,9 @@
-// Kafel for GNOME: each screen splits into 4 quarters or 2 halves (top and bottom). Drag a window and
-// Kafel draws the parts of the screen under the pointer; drop it and the window fills the lit part.
+// Kafel for GNOME: each screen splits into 4 quarters or 2 halves (top and bottom, or left and right).
+// Drag a window and Kafel draws the parts of the screen under the pointer; drop it and the window
+// fills the lit part.
 //
 // No network, no telemetry. Kafel writes only its own 2 settings (org.gnome.shell.extensions.kafel):
-// the screens that are off, and the screens set to 2 halves.
+// the screens that are off, and the screens set to 2 halves (top and bottom, or left and right).
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -33,6 +34,7 @@ export default class KafelExtension extends Extension {
                 kafel: icon('kafel'),
                 [Layout.QUARTERS]: icon('kafel-quarters'),
                 [Layout.HALVES]: icon('kafel-halves'),
+                [Layout.COLUMNS]: icon('kafel-columns'),
             },
             onChange: () => this._save(),
         });

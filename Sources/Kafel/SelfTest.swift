@@ -7,11 +7,11 @@ import KafelCore
 /// `KAFEL_SELFTESTS` flag, set by `scripts/build-app.sh`, never by `scripts/release.sh`).
 /// Start with `KAFEL_SELFTEST=<mode>`:
 ///
-/// - `render`: draws the overlay for a few screen sizes and both layouts, and the menu's screen rows
+/// - `render`: draws the overlay for a few screen sizes and all 3 layouts, and the menu's screen rows
 ///   (light and dark) into PNG files in `KAFEL_OUT`, and checks that a switch and a layout picker save
 ///   their screen (in a throw-away defaults domain, never Kafel's own).
 /// - `screens`: prints the attached screens and the parts of each layout.
-/// - `snap`: opens a test window in a second process and snaps it to every part of both layouts on
+/// - `snap`: opens a test window in a second process and snaps it to every part of all 3 layouts on
 ///   every screen through the Accessibility API, then reads the frame back. Needs the Accessibility permission
 ///   (exit code 2 without it). It moves only its own test window, never the mouse.
 /// - `probe`: read only. For each app window on screen: does the Accessibility hit-test on its title
@@ -57,6 +57,8 @@ enum SelfTest {
             ("laptop", laptop, .quarters, CGPoint(x: 1400, y: 900)),
             ("4k-1x-halves", fourK, .halves, CGPoint(x: 3000, y: 300)),
             ("laptop-halves", laptop, .halves, CGPoint(x: 200, y: 900)),
+            ("4k-1x-columns", fourK, .columns, CGPoint(x: 500, y: 300)),
+            ("laptop-columns", laptop, .columns, CGPoint(x: 1400, y: 900)),
         ]
         var failures = 0
         for (name, screen, layout, pointer) in cases {
@@ -119,6 +121,14 @@ enum SelfTest {
         let reread = Settings(defaults: defaults)
         let ok4 = reread.layouts.layout(of: "monitor") == .halves && reread.switches.isOn("monitor")
         print("selftest: \(ok4 ? "PASS" : "FAIL") menu: a new start reads the 4K display's layout back")
+        rows[1].pick(.columns)
+        let columns = layouts()
+        let ok8 = columns == ["monitor": "columns"] && settings.layouts.layout(of: "monitor") == .columns
+            && rows[1].layout == .columns && rows[1].picker.segmentCount == 3
+        print("selftest: \(ok8 ? "PASS" : "FAIL") menu: picking 2 halves left and right for the 4K display saves \(columns)")
+        let ok9 = Settings(defaults: defaults).layouts.layout(of: "monitor") == .columns
+        print("selftest: \(ok9 ? "PASS" : "FAIL") menu: a new start reads left and right back")
+        failures += [ok8, ok9].filter { !$0 }.count
         rows[1].pick(.quarters)
         let back = layouts()
         let ok5 = back.isEmpty && settings.layouts.layout(of: "monitor") == .quarters
@@ -369,6 +379,24 @@ enum SelfTest {
                         && wanted?.width == last.visibleFrame.width && now != nil && wanted != nil
                         && WindowAX.isClose(now!, wanted!, tolerance: 1),
                       "drag path: with 2 halves a drop snaps to the bottom half: wanted \(wanted.map { "\($0)" } ?? "nothing"), got \(now.map { "\($0)" } ?? "nothing")")
+            }
+
+            // With 2 halves left and right, a drop near the bottom right snaps to the right half: the
+            // full height of the screen.
+            layoutNow = .columns
+            if let before = WindowAX.frame(window) {
+                _ = drag(from: before, by: CGVector(dx: -60, dy: 40))
+                let half = TileGrid(area: last.visibleFrame, layout: .columns).frame(of: .right)
+                let low = CGPoint(x: half.maxX - 50, y: half.minY + 50)
+                controller.handle(.leftMouseDragged, pointer: low)
+                controller.handle(.leftMouseUp, pointer: low)
+                wait(1.2)
+                let now = WindowAX.frame(window)
+                let wanted = controller.lastSnap?.axFrame
+                check(controller.lastSnap?.layout == .columns && controller.lastSnap?.tile == .right
+                        && wanted?.height == last.visibleFrame.height && now != nil && wanted != nil
+                        && WindowAX.isClose(now!, wanted!, tolerance: 1),
+                      "drag path: with 2 halves left and right a drop snaps to the right half: wanted \(wanted.map { "\($0)" } ?? "nothing"), got \(now.map { "\($0)" } ?? "nothing")")
             }
             layoutNow = .quarters
 

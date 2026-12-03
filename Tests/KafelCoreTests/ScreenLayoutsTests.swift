@@ -18,16 +18,23 @@ final class ScreenLayoutsTests: XCTestCase {
         XCTAssertEqual(layouts.saved, [:])
     }
 
+    func testSideBySideHalvesAreSavedToo() {
+        var layouts = ScreenLayouts()
+        layouts.set("4K", .columns)
+        XCTAssertEqual(layouts.layout(of: "4K"), .columns)
+        XCTAssertEqual(layouts.saved, ["4K": "columns"])
+    }
+
     func testReadBackWhatWasSaved() {
         var layouts = ScreenLayouts()
         layouts.set("A", .halves)
-        layouts.set("B", .halves)
+        layouts.set("B", .columns)
         XCTAssertEqual(ScreenLayouts(saved: layouts.saved), layouts)
     }
 
     func testUnknownOrDefaultSavedValuesAreLeftOut() {
-        let layouts = ScreenLayouts(saved: ["A": "halves", "B": "thirds", "C": "quarters"])
-        XCTAssertEqual(layouts.saved, ["A": "halves"])
+        let layouts = ScreenLayouts(saved: ["A": "halves", "B": "thirds", "C": "quarters", "D": "columns"])
+        XCTAssertEqual(layouts.saved, ["A": "halves", "D": "columns"])
         XCTAssertEqual(layouts.layout(of: "B"), .quarters)
     }
 }

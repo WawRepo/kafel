@@ -10,10 +10,12 @@ export const Layout = Object.freeze({
     QUARTERS: 'quarters',
     /** 2 halves, one above the other: top and bottom, each the full width. */
     HALVES: 'halves',
+    /** 2 halves side by side: left and right, each the full height. */
+    COLUMNS: 'columns',
 });
 
 /** The layouts in the menu's picker order. */
-export const LAYOUTS = Object.freeze([Layout.QUARTERS, Layout.HALVES]);
+export const LAYOUTS = Object.freeze([Layout.QUARTERS, Layout.HALVES, Layout.COLUMNS]);
 
 /** One part of a screen. */
 export const Tile = Object.freeze({
@@ -23,6 +25,8 @@ export const Tile = Object.freeze({
     BOTTOM_RIGHT: 'bottomRight',
     TOP: 'top',
     BOTTOM: 'bottom',
+    LEFT: 'left',
+    RIGHT: 'right',
 });
 
 const TILE_NAMES = Object.freeze({
@@ -32,6 +36,8 @@ const TILE_NAMES = Object.freeze({
     bottomRight: 'bottom right',
     top: 'top half',
     bottom: 'bottom half',
+    left: 'left half',
+    right: 'right half',
 });
 
 export function tileName(tile) {
@@ -44,13 +50,16 @@ export function isLayout(name) {
 
 /** The parts of a layout, in reading order. */
 export function tilesOf(layout) {
-    return layout === Layout.HALVES
-        ? [Tile.TOP, Tile.BOTTOM]
-        : [Tile.TOP_LEFT, Tile.TOP_RIGHT, Tile.BOTTOM_LEFT, Tile.BOTTOM_RIGHT];
+    switch (layout) {
+    case Layout.HALVES: return [Tile.TOP, Tile.BOTTOM];
+    case Layout.COLUMNS: return [Tile.LEFT, Tile.RIGHT];
+    default: return [Tile.TOP_LEFT, Tile.TOP_RIGHT, Tile.BOTTOM_LEFT, Tile.BOTTOM_RIGHT];
+    }
 }
 
 // Whole pixels. When a side has an odd length, the right column and the top row get the extra pixel.
-// Both layouts use the same line across, so the top half is as high as a top quarter.
+// All layouts use the same split lines, so the top half is as high as a top quarter and the left half
+// is as wide as a left quarter.
 function splits(area) {
     const leftWidth = Math.floor(area.width / 2);
     const bottomHeight = Math.floor(area.height / 2);
@@ -64,7 +73,7 @@ function splits(area) {
     };
 }
 
-/** The frame of a part. A part of the other layout gets its frame too (the self-test uses this). */
+/** The frame of a part. A part of another layout gets its frame too (the self-test uses this). */
 export function frameOf(area, tile) {
     const s = splits(area);
     switch (tile) {
@@ -74,6 +83,8 @@ export function frameOf(area, tile) {
     case Tile.BOTTOM_RIGHT: return {x: s.splitX, y: s.splitY, width: s.rightWidth, height: s.bottomHeight};
     case Tile.TOP: return {x: area.x, y: area.y, width: area.width, height: s.topHeight};
     case Tile.BOTTOM: return {x: area.x, y: s.splitY, width: area.width, height: s.bottomHeight};
+    case Tile.LEFT: return {x: area.x, y: area.y, width: s.leftWidth, height: area.height};
+    case Tile.RIGHT: return {x: s.splitX, y: area.y, width: s.rightWidth, height: area.height};
     default: throw new Error(`unknown tile ${tile}`);
     }
 }
@@ -94,6 +105,8 @@ export function tileAt(area, layout, point) {
     const top = point.y < splitY;
     if (layout === Layout.HALVES)
         return top ? Tile.TOP : Tile.BOTTOM;
+    if (layout === Layout.COLUMNS)
+        return left ? Tile.LEFT : Tile.RIGHT;
     if (top)
         return left ? Tile.TOP_LEFT : Tile.TOP_RIGHT;
     return left ? Tile.BOTTOM_LEFT : Tile.BOTTOM_RIGHT;
@@ -192,7 +205,7 @@ export function pixelRatio(mode, geometry) {
 
 /**
  * The switch and the layout per screen. Kafel saves only what differs from the default: the screens
- * that are off, and the screens set to 2 halves. So a new screen starts on, with 4 quarters.
+ * that are off, and the screens set to one of the 2-halves layouts. So a new screen starts on, with 4 quarters.
  */
 export class ScreenSettings {
     constructor({off = [], layouts = {}} = {}) {

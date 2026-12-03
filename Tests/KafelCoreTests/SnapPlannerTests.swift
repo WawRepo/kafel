@@ -114,10 +114,31 @@ final class SnapPlannerTests: XCTestCase {
         XCTAssertEqual(onLaptop.tile, .topLeft)
     }
 
-    func testAScreenThatIsOffStaysOffInEitherLayout() {
+    func testSideBySideHalvesOnARetinaScreen() throws {
+        // The laptop at 2x with the Dock on the left: the left half is the full height of the usable
+        // area, beside the Dock.
+        let laptop = Screen(id: "laptop", frame: CGRect(x: 0, y: 0, width: 1800, height: 1125),
+                            visibleFrame: CGRect(x: 60, y: 0, width: 1740, height: 1092), scale: 2)
+        let left = try XCTUnwrap(SnapPlanner.target(pointer: CGPoint(x: 300, y: 1000), screens: [laptop],
+                                                    isOn: allOn, layout: { _ in .columns }))
+        XCTAssertEqual(left.layout, .columns)
+        XCTAssertEqual(left.tile, .left)
+        XCTAssertEqual(left.frame, CGRect(x: 60, y: 0, width: 870, height: 1092))
+        XCTAssertEqual(left.axFrame, CGRect(x: 60, y: 33, width: 870, height: 1092))
+        XCTAssertEqual(left.pixelSize, CGSize(width: 1740, height: 2184))
+
+        let right = try XCTUnwrap(SnapPlanner.target(pointer: CGPoint(x: 1700, y: 10), screens: [laptop],
+                                                     isOn: allOn, layout: { _ in .columns }))
+        XCTAssertEqual(right.tile, .right)
+        XCTAssertEqual(right.axFrame, CGRect(x: 930, y: 33, width: 870, height: 1092))
+    }
+
+    func testAScreenThatIsOffStaysOffInEveryLayout() {
         let screen = Screen(id: "4K", frame: CGRect(x: 0, y: 0, width: 3840, height: 2160),
                             visibleFrame: CGRect(x: 0, y: 0, width: 3840, height: 2135), scale: 1)
-        XCTAssertNil(SnapPlanner.target(pointer: CGPoint(x: 100, y: 100), screens: [screen],
-                                        isOn: { _ in false }, layout: { _ in .halves }))
+        for layout in Layout.allCases {
+            XCTAssertNil(SnapPlanner.target(pointer: CGPoint(x: 100, y: 100), screens: [screen],
+                                            isOn: { _ in false }, layout: { _ in layout }), "\(layout)")
+        }
     }
 }

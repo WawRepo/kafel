@@ -1,10 +1,11 @@
-// Kafel for GNOME 42 (Ubuntu 22.04): each screen splits into 4 quarters or 2 halves (top and bottom).
-// Drag a window and Kafel draws the parts of the screen under the pointer; drop it and the window
-// fills the lit part. The same behaviour as the GNOME 50 extension (gnome/kafel@wawrepo), written in
-// the module style GNOME 42 loads (imports, init). gnome/pack.sh adds the shared tiles.js.
+// Kafel for GNOME 42 (Ubuntu 22.04): each screen splits into 4 quarters or 2 halves (top and bottom,
+// or left and right). Drag a window and Kafel draws the parts of the screen under the pointer; drop it
+// and the window fills the lit part. The same behaviour as the GNOME 50 extension
+// (gnome/kafel@wawrepo), written in the module style GNOME 42 loads (imports, init). gnome/pack.sh
+// adds the shared tiles.js.
 //
 // No network, no telemetry. Kafel writes only its own 2 settings (org.gnome.shell.extensions.kafel):
-// the screens that are off, and the screens set to 2 halves.
+// the screens that are off, and the screens set to 2 halves (top and bottom, or left and right).
 'use strict';
 
 const {Gio, GLib} = imports.gi;
@@ -40,6 +41,7 @@ class KafelExtension {
                 kafel: icon('kafel'),
                 [Layout.QUARTERS]: icon('kafel-quarters'),
                 [Layout.HALVES]: icon('kafel-halves'),
+                [Layout.COLUMNS]: icon('kafel-columns'),
             },
             onChange: () => this._save(),
         });

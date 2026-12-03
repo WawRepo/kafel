@@ -77,6 +77,16 @@ function run({
         equal(frameOf(area, Tile.BOTTOM).y, frameOf(area, Tile.BOTTOM_RIGHT).y);
     });
 
+    test('left and right halves are full height, and the left half is as wide as a left quarter', () => {
+        const area = rect(64, 32, 1855, 1047); // a dock on the left
+        equal(framesOf(area, Layout.COLUMNS), [
+            {tile: Tile.LEFT, frame: rect(64, 32, 927, 1047)},
+            {tile: Tile.RIGHT, frame: rect(991, 32, 928, 1047)},
+        ]);
+        equal(frameOf(area, Tile.LEFT).width, frameOf(area, Tile.TOP_LEFT).width);
+        equal(frameOf(area, Tile.RIGHT).x, frameOf(area, Tile.BOTTOM_RIGHT).x);
+    });
+
     test('odd sides: the right column and the top row get the extra pixel', () => {
         const area = rect(10, 20, 101, 51);
         equal(frameOf(area, Tile.TOP_LEFT), rect(10, 20, 50, 26));
@@ -85,7 +95,7 @@ function run({
         equal(frameOf(area, Tile.BOTTOM_RIGHT), rect(60, 46, 51, 25));
     });
 
-    test('both layouts cover the area once, on even and odd sides', () => {
+    test('all layouts cover the area once, on even and odd sides', () => {
         for (const area of [rect(0, 0, 1920, 1080), rect(-1280, 7, 1279, 769), rect(0, 32, 3, 3), rect(5, 5, 1, 1)]) {
             for (const layout of LAYOUTS)
                 coversOnce(area, layout);
@@ -100,6 +110,8 @@ function run({
         equal(tileAt(area, Layout.QUARTERS, {x: 960, y: 556}), Tile.BOTTOM_RIGHT);
         equal(tileAt(area, Layout.HALVES, {x: 0, y: 555}), Tile.TOP);
         equal(tileAt(area, Layout.HALVES, {x: 1919, y: 556}), Tile.BOTTOM);
+        equal(tileAt(area, Layout.COLUMNS, {x: 959, y: 1079}), Tile.LEFT);
+        equal(tileAt(area, Layout.COLUMNS, {x: 960, y: 32}), Tile.RIGHT);
     });
 
     test('a point outside the area gets the nearest part', () => {
@@ -107,6 +119,8 @@ function run({
         equal(tileAt(area, Layout.QUARTERS, {x: 10, y: 5}), Tile.TOP_LEFT, 'top bar');
         equal(tileAt(area, Layout.QUARTERS, {x: 5000, y: 5000}), Tile.BOTTOM_RIGHT);
         equal(tileAt(area, Layout.HALVES, {x: -50, y: 0}), Tile.TOP);
+        equal(tileAt(area, Layout.COLUMNS, {x: 1900, y: 5}), Tile.RIGHT, 'top bar');
+        equal(tileAt(area, Layout.COLUMNS, {x: -50, y: 5000}), Tile.LEFT);
     });
 
     test('every point of a part maps back to that part', () => {
@@ -127,6 +141,10 @@ function run({
         equal(tilesOf(Layout.QUARTERS), ['topLeft', 'topRight', 'bottomLeft', 'bottomRight']);
         equal(tilesOf(Layout.HALVES), ['top', 'bottom']);
         equal(tilesOf(Layout.HALVES).map(tileName), ['top half', 'bottom half']);
+        equal(tilesOf(Layout.COLUMNS), ['left', 'right']);
+        equal(tilesOf(Layout.COLUMNS).map(tileName), ['left half', 'right half']);
+        // The saved names: 'halves' stays top and bottom (saved since 1.1.0).
+        equal(LAYOUTS, ['quarters', 'halves', 'columns']);
     });
 
     test('the screen under a point, or the nearest screen', () => {
@@ -156,6 +174,11 @@ function run({
         equal([b.index, b.layout, b.tile], [1, 'halves', 'bottom']);
         equal(b.frame, rect(1920, 416, 1280, 384));
         equal(b.pixels, {width: 1280, height: 384});
+        layouts.A = Layout.COLUMNS;
+        const c = plan({x: 100, y: 1000});
+        equal([c.index, c.layout, c.tile], [0, 'columns', 'left']);
+        equal(c.frame, rect(0, 32, 960, 1048));
+        equal(c.pixels, {width: 1920, height: 2096});
     });
 
     test('a screen that is off plans nothing, the other screen still works', () => {
@@ -173,17 +196,20 @@ function run({
         s.setLayout('Y', Layout.HALVES);
         s.setLayout('Z', Layout.HALVES);
         s.setLayout('Z', Layout.QUARTERS);
-        equal([s.isOn('X'), s.layoutOf('Y'), s.layoutOf('Z')], [false, 'halves', 'quarters']);
+        s.setLayout('W', Layout.COLUMNS);
+        equal([s.isOn('X'), s.layoutOf('Y'), s.layoutOf('Z'), s.layoutOf('W')],
+            [false, 'halves', 'quarters', 'columns']);
         equal(s.savedOff, ['X']);
-        equal(s.savedLayouts, {Y: 'halves'});
+        equal(s.savedLayouts, {W: 'columns', Y: 'halves'});
         s.setOn('X', true);
         equal(s.savedOff, []);
     });
 
     test('settings: saved values come back, unknown and default layouts are dropped', () => {
-        const s = new ScreenSettings({off: ['B', 'A'], layouts: {A: 'halves', B: 'thirds', C: 'quarters'}});
+        const s = new ScreenSettings({off: ['B', 'A'],
+            layouts: {A: 'halves', B: 'thirds', C: 'quarters', D: 'columns'}});
         equal(s.savedOff, ['A', 'B']);
-        equal(s.savedLayouts, {A: 'halves'});
+        equal(s.savedLayouts, {A: 'halves', D: 'columns'});
         equal(s.layoutOf('B'), 'quarters');
         let threw = false;
         try {

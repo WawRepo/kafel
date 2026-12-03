@@ -1,7 +1,7 @@
 # Kafel — product requirements
 
 Kafel (Polish for "tile") splits each screen into 4 equal quarters, or into 2 halves (top and
-bottom). Drag a window, see the parts, drop it, and the window fills the part under the pointer. A 4K
+bottom, or left and right). Drag a window, see the parts, drop it, and the window fills the part under the pointer. A 4K
 screen gives 4 HD quarters.
 
 Rectangle (free, MIT) and Rectangle Pro (paid) do this and much more. Kafel does only this.
@@ -14,17 +14,20 @@ The author, on a laptop with a 4K screen attached. Then anyone who wants a tiny,
 
 ### Split
 
-- Each screen has one of 2 layouts. The person picks it per screen in the menu.
+- Each screen has one of 3 layouts. The person picks it per screen in the menu.
   - **4 quarters** (the default): top left, top right, bottom left, bottom right.
   - **2 halves**, one above the other: top and bottom, each the full width of the screen. (The
     author's wish, 2026-12-01.)
+  - **2 halves side by side**: left and right, each the full height of the screen. (The author's
+    wish, 2026-12-03: "add also vertical split".)
 - Kafel splits the screen's **usable area**: below the menu bar and beside the Dock. Windows never
   hide under the menu bar or the Dock. (The author's choice, 2026-11-29.)
   - A 4K screen at 1x (3840 × 2160) with a 30 pt menu bar gives quarters of 1920 × 1065 pixels.
   - A 4K screen at "looks like 1920 × 1080" (2x, Retina) gives quarters of 960 × 527 points, which is
     1920 × 1054 pixels.
 - When a side has an odd length, the right column and the top row get the extra point. The parts
-  always cover the area with no gap and no overlap. The top half is as high as a top quarter.
+  always cover the area with no gap and no overlap. The top half is as high as a top quarter, and the
+left half is as wide as a left quarter.
 
 ### Drag and drop
 
@@ -46,8 +49,9 @@ The author, on a laptop with a 4K screen attached. Then anyone who wants a tiny,
   by the screen and its pixels, for example "4K Display  3840 × 2160". On by default.
 - A click on a switch (or its row) flips it and the menu stays open, so the person can flip several.
   A click outside the menu closes it. (The author's wish, 2026-11-30.)
-- Next to each switch, a small picker with 2 icons sets that screen's layout: 4 quarters or 2 halves.
-  It keeps the menu open too. It is per screen because the switch is per screen, and screens differ
+- Next to each switch, a small picker with 3 icons sets that screen's layout: 4 quarters, 2 halves
+  (top and bottom) or 2 halves side by side (left and right). The 2-halves icon of 2026-12-01 keeps
+  its place and meaning. It keeps the menu open too. It is per screen because the switch is per screen, and screens differ
   in size. While a screen is off, its picker is dimmed. (The author's wish, 2026-12-01: "close to
   toggle".)
 - When a screen is off, Kafel draws nothing there and snaps nothing there.
@@ -66,8 +70,7 @@ The author, on a laptop with a 4K screen attached. Then anyone who wants a tiny,
 
 ### Not in version 1
 
-- No settings window, no keyboard shortcuts, no other layouts (left and right halves, thirds, custom
-  grids).
+- No settings window, no keyboard shortcuts, no other layouts (thirds, custom grids).
 - No launch at login (the person adds Kafel in System Settings > General > Login Items by hand).
 - No Dock icon and no app window.
 
@@ -80,13 +83,13 @@ rules as above. What differs:
   see or move other apps' windows; only GNOME Shell can. So Kafel for Ubuntu is a GNOME Shell
   extension: JavaScript that GNOME Shell runs. No Accessibility permission is needed.
 - **The top bar button** (four tiles) takes the place of the menu bar icon. Its menu has the same rows:
-  the screen's name and pixels, the 4/2 picker and the on/off switch. There is no Quit: turn Kafel
+  the screen's name and pixels, the layout picker and the on/off switch. There is no Quit: turn Kafel
   off in the Extensions app.
 - **Drag:** GNOME Shell reports each window move made with the mouse. A press that does not move the
   window is not a drag. Moves with the keyboard are left alone.
 - **Usable area:** below the top bar and beside the dock, as GNOME gives it.
 - **Settings:** GNOME's settings store (GSettings, `org.gnome.shell.extensions.kafel`): the screens
-  that are off and the screens set to 2 halves. Kafel names a screen by its maker, model and serial
+  that are off and the screens set to one of the 2-halves layouts. Kafel names a screen by its maker, model and serial
   number, so the settings follow the screen to another port.
 - **Platform:** GNOME Shell 50 (Ubuntu 26.04 LTS), GNOME Shell 46 (Ubuntu 24.04 LTS, the same zip; the owner's PC),
   and GNOME Shell 42 (Ubuntu 22.04 LTS; the owner's answer "A" on 2026-12-01). GNOME

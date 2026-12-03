@@ -14,10 +14,12 @@ const PICKED_STYLE = parseInt(PACKAGE_VERSION, 10) < 47 ? 'background-color: #35
 const LAYOUT_NAMES = {
     [Layout.QUARTERS]: '4 quarters',
     [Layout.HALVES]: '2 halves: top and bottom',
+    [Layout.COLUMNS]: '2 halves: left and right',
 };
 
 /**
- * A menu row for one screen: its name, its pixels in grey, a layout picker (4 quarters or 2 halves)
+ * A menu row for one screen: its name, its pixels in grey, a layout picker (4 quarters, 2 halves top
+ * and bottom, or 2 halves left and right)
  * and an on/off switch. A click on the switch or anywhere on the row outside the picker flips the
  * switch, and the menu stays open. While the screen is off, its picker is dimmed.
  */
